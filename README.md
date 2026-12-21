@@ -51,6 +51,24 @@ Enable and arrange widgets from **Settings → Desktop Widgets**. To install onl
 | **Apple Weather** (`appleWeather`) | Small / Medium / Large (`340×170`) | Dynamic sky gradients, 6-hour strip, 5-day forecast with gradient range bars | `WeatherService` |
 | **Apple Screen Time** (`appleScreenTime`) | Small / Medium / Large (`340×170`) | 24-hour stacked category chart, 7-day average delta, ranked app usage | `ToplevelManager` + `SessionService` |
 
+### Gallery
+
+<div align="center">
+
+| Clock | Calendar | Battery | Photos |
+| :---: | :---: | :---: | :---: |
+| ![Apple Clock](screenshots/appleClock.png) | ![Apple Calendar](screenshots/appleCalendar.png) | ![Apple Battery](screenshots/appleBattery.png) | ![Apple Photos](screenshots/applePhotos.png) |
+
+| Music | Weather | Shortcuts |
+| :---: | :---: | :---: |
+| ![Apple Music](screenshots/appleMusic.png) | ![Apple Weather](screenshots/appleWeather.png) | ![Apple Shortcuts](screenshots/appleShortcuts.png) |
+
+| Notes | Reminders | Screen Time |
+| :---: | :---: | :---: |
+| ![Apple Notes](screenshots/appleNotes.png) | ![Apple Reminders](screenshots/appleReminders.png) | ![Apple Screen Time](screenshots/appleScreenTime.png) |
+
+</div>
+
 ---
 
 <details>
