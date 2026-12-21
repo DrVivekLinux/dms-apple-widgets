@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import qs.Common
 
 Item {
     id: root
@@ -33,7 +34,7 @@ Item {
         z: 99
         color: "transparent"
         radius: root.cardRadius
-        border.width: 1
+        border.width: Math.max(1, Math.round(Theme.spacingXXS / 2))
         border.color: root.borderColor
         antialiasing: true
     }

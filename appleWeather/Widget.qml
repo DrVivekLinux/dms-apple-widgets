@@ -8,10 +8,10 @@ import qs.Modules.Plugins
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 340
-    property real defaultHeight: 170
-    minWidth: 150
-    minHeight: 150
+    property real defaultWidth: Math.round(Theme.spacingXL * 14.2)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.1)
+    minWidth: Math.round(Theme.spacingXL * 6.2)
+    minHeight: Math.round(Theme.spacingXL * 6.2)
     property bool forceSquare: false
     property bool acceptsKeyboardFocus: false
 
@@ -28,22 +28,21 @@ DesktopPluginComponent {
     readonly property string effectiveLayout: {
         if (layoutMode !== "auto")
             return layoutMode;
-        if (width >= 260 && height >= 260)
+        if (width >= Theme.spacingXL * 10.8 && height >= Theme.spacingXL * 10.8)
             return "large";
-        if (width >= height * 1.45 && height < 260)
+        if (width >= height * 1.45 && height < Theme.spacingXL * 10.8)
             return "medium";
         return "small";
     }
 
     readonly property bool isWide: width >= height * 1.45
     readonly property real s: effectiveLayout === "large"
-        ? Math.min(width / 320, height / 310)
+        ? Math.min(width / (Theme.spacingXL * 13.3), height / (Theme.spacingXL * 12.9))
         : (isWide
             ? Math.min(height / card.tokens.baseSize, width / (card.tokens.baseSize * 1.95))
             : Math.min(width, height) / card.tokens.baseSize)
     readonly property real cardRad: Math.round((effectiveLayout === "small" ? card.tokens.smallRadius : card.tokens.mediumRadius) * s)
 
-    // WeatherService bindings
     readonly property var w: WeatherService.weather ?? ({})
     readonly property bool hasWeather: !!w.available
     readonly property bool weatherDisabled: !SettingsData.weatherEnabled
@@ -106,12 +105,11 @@ DesktopPluginComponent {
         return mx > spanMin ? mx : spanMin + 1;
     }
 
-    // Palette
-    readonly property color fgPrimary: isSky ? "#FFFFFF" : card.tokens.textPrimary(cardThemeMode)
-    readonly property color fgSecondary: isSky ? "#D9FFFFFF" : card.tokens.textSecondary(cardThemeMode)
-    readonly property color fgMuted: isSky ? "#A6FFFFFF" : card.tokens.textTertiary(cardThemeMode)
-    readonly property color dividerColor: isSky ? "#24FFFFFF" : card.tokens.innerHairline(cardThemeMode)
-    readonly property color trackColor: isSky ? "#33000000" : (isLightFrosted ? "#1F000000" : "#2EFFFFFF")
+    readonly property color fgPrimary: isSky ? card.tokens.onOverlayText(1.0) : card.tokens.textPrimary(cardThemeMode)
+    readonly property color fgSecondary: isSky ? card.tokens.onOverlayText(0.85) : card.tokens.textSecondary(cardThemeMode)
+    readonly property color fgMuted: isSky ? card.tokens.onOverlayText(0.65) : card.tokens.textTertiary(cardThemeMode)
+    readonly property color dividerColor: isSky ? card.tokens.onOverlayText(0.16) : card.tokens.innerHairline(cardThemeMode)
+    readonly property color trackColor: isSky ? card.tokens.overlayScrim(0.22) : card.tokens.subtleFill(cardThemeMode, 0.16)
     readonly property var skyColors: skyGradientFor(wCode, isDay)
 
     property bool refreshingPulse: false
@@ -119,34 +117,28 @@ DesktopPluginComponent {
     Component.onCompleted: WeatherService.addRef()
     Component.onDestruction: WeatherService.removeRef()
 
+    // Sky gradients composed dynamically from DMS Theme hues
     function skyGradientFor(code, day) {
+        const deepNight = Qt.darker(Theme.info, 3.2);
         if (!hasWeather)
-            return ["#1867C0", "#4DA3E8"];
+            return [Qt.darker(Theme.info, 1.25), Qt.lighter(Theme.info, 1.15)];
         if (code === 95 || code === 96 || code === 99)
-            return ["#18202E", "#313F54"]; // Thunderstorm
+            return [Qt.darker(Theme.surfaceContainerHigh, 1.6), Theme.surfaceContainerHighest];
         if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82))
-            return ["#2A3B4F", "#485E75"]; // Rain / Drizzle
+            return [Qt.darker(Theme.info, 2.0), Qt.darker(Theme.info, 1.35)];
         if ((code >= 71 && code <= 77) || code === 85 || code === 86 || code === 45 || code === 48)
-            return ["#59718A", "#8EA7BF"]; // Snow / Fog
+            return [Theme.outline, Qt.lighter(Theme.outline, 1.28)];
         if (code === 3)
-            return day ? ["#485666", "#6B7B8C"] : ["#1A2230", "#2F3C4E"]; // Overcast
+            return day
+                ? [Qt.darker(Theme.outline, 1.35), Theme.outline]
+                : [Qt.darker(Theme.surfaceContainer, 1.25), Theme.surfaceContainerHigh];
         if (code === 2)
-            return day ? ["#2C6BA3", "#6C9BC5"] : ["#1A2230", "#2F3C4E"]; // Partly cloudy
-        return day ? ["#1867C0", "#4DA3E8"] : ["#0B142C", "#1E325C"]; // Clear
-    }
-
-    function iconTintFor(code, day) {
-        if (code === 95 || code === 96 || code === 99)
-            return "#FFD60A";
-        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82))
-            return "#64D2FF";
-        if ((code >= 71 && code <= 77) || code === 85 || code === 86)
-            return "#E5F4FF";
-        if (code === 0 || code === 1)
-            return day ? "#FFD60A" : "#D6E2FF";
-        if (code === 2)
-            return day ? "#FFE066" : "#DCE6F7";
-        return "#EBEBF5";
+            return day
+                ? [Qt.darker(Theme.info, 1.35), Qt.lighter(Theme.info, 1.10)]
+                : [deepNight, Qt.darker(Theme.info, 2.1)];
+        return day
+            ? [Qt.darker(Theme.info, 1.2), Qt.lighter(Theme.info, 1.25)]
+            : [deepNight, Qt.darker(Theme.info, 1.9)];
     }
 
     function shortHourLabel(rawTime, fallback) {
@@ -165,17 +157,15 @@ DesktopPluginComponent {
 
     function barColorForTemp(temp) {
         const c = useF ? (temp - 32) * 5 / 9 : temp;
-        if (c <= 5)
-            return "#5AC8FA";
         if (c <= 14)
-            return "#64D2FF";
+            return Theme.info;
         if (c <= 22)
-            return "#30D158";
+            return Theme.success;
         if (c <= 28)
-            return "#FFD60A";
+            return card.tokens.yellow;
         if (c <= 34)
-            return "#FF9F0A";
-        return "#FF453A";
+            return Theme.warning;
+        return Theme.error;
     }
 
     function triggerRefresh() {
@@ -191,12 +181,11 @@ DesktopPluginComponent {
         onTriggered: root.refreshingPulse = false
     }
 
-    // Reusable multi-tone weather glyph (uses WeatherService.getWeatherIcon)
     component WeatherGlyph: Item {
         id: wg
         property int code: 0
         property bool day: true
-        property real iconSize: 18
+        property real iconSize: Theme.iconSizeSmall
 
         width: iconSize
         height: iconSize
@@ -207,7 +196,6 @@ DesktopPluginComponent {
         readonly property bool isThunder: code === 95 || code === 96 || code === 99
         readonly property bool isSnow: (code >= 71 && code <= 77) || code === 85 || code === 86
 
-        // Warm sun/moon accent behind partly-cloudy cloud
         DIcon {
             visible: wg.isPartly
             anchors.right: parent.right
@@ -217,7 +205,7 @@ DesktopPluginComponent {
             name: wg.day ? "wb_sunny" : "dark_mode"
             size: Math.round(wg.iconSize * 0.62)
             filled: true
-            color: wg.day ? "#FFD60A" : "#DCE6F7"
+            color: wg.day ? card.tokens.yellow : card.tokens.onOverlayText(0.88)
         }
 
         DIcon {
@@ -227,10 +215,10 @@ DesktopPluginComponent {
             size: wg.isPartly ? Math.round(wg.iconSize * 0.84) : wg.iconSize
             filled: true
             color: wg.isPartly
-                ? "#F5FFFFFF"
+                ? root.fgPrimary
                 : (wg.isClear
-                    ? (wg.day ? "#FFD60A" : "#D6E2FF")
-                    : (wg.isRain ? "#64D2FF" : (wg.isThunder ? "#FFD60A" : (wg.isSnow ? "#E5F4FF" : "#F0F2F7"))))
+                    ? (wg.day ? card.tokens.yellow : root.fgSecondary)
+                    : (wg.isRain ? Theme.info : (wg.isThunder ? card.tokens.yellow : (wg.isSnow ? root.fgPrimary : root.fgSecondary))))
         }
     }
 
@@ -240,9 +228,8 @@ DesktopPluginComponent {
         themeMode: root.cardThemeMode
         scaleFactor: root.s
         cardRadius: root.cardRad
-        borderColor: root.isSky ? "#29FFFFFF" : card.tokens.cardBorder(root.cardThemeMode)
+        borderColor: root.isSky ? card.tokens.onOverlayText(0.16) : card.tokens.cardBorder(root.cardThemeMode)
 
-        // Apple Weather dynamic sky gradient
         Rectangle {
             anchors.fill: parent
             visible: root.isSky
@@ -253,7 +240,6 @@ DesktopPluginComponent {
             }
         }
 
-        // Subtle refresh fade pulse
         Item {
             anchors.fill: parent
             opacity: root.refreshingPulse ? 0.58 : 1.0
@@ -265,36 +251,34 @@ DesktopPluginComponent {
                 }
             }
 
-            // Empty / unconfigured state
             Column {
                 visible: !root.hasWeather
                 anchors.centerIn: parent
-                width: parent.width - Math.round(28 * root.s)
-                spacing: Math.round(6 * root.s)
+                width: parent.width - card.tokens.space(Theme.spacingXL * 1.15, root.s)
+                spacing: card.tokens.space(Theme.spacingS * 0.75, root.s)
 
                 DIcon {
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: root.weatherDisabled ? "cloud_off" : "partly_cloudy_day"
-                    size: Math.max(26, Math.round(36 * root.s))
+                    size: card.tokens.iconPx(Theme.iconSizeLarge, root.s, 1.12)
                     filled: true
                     color: root.fgSecondary
                 }
 
-                Text {
+                StyledText {
                     width: parent.width
                     text: root.weatherDisabled
                         ? "Enable Weather in DMS Settings"
                         : "Loading weather…"
                     color: root.fgPrimary
                     font.family: card.tokens.fontDisplay
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Math.max(10, Math.round(12 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.0)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                 }
             }
 
-            // Active weather layout switcher
             Loader {
                 visible: root.hasWeather
                 anchors.fill: parent
@@ -311,20 +295,18 @@ DesktopPluginComponent {
             }
         }
 
-        // Double-click to manually refresh weather
         MouseArea {
             anchors.fill: parent
             onDoubleClicked: root.triggerRefresh()
         }
     }
 
-    // Reusable summary pills fallback when hourly data is unavailable
     Component {
         id: summaryPills
 
         Row {
             id: pillsRow
-            spacing: Math.round(8 * root.s)
+            spacing: card.tokens.space(Theme.spacingS, root.s)
             readonly property real pillW: Math.floor((width - spacing * 3) / 4)
 
             Repeater {
@@ -338,26 +320,28 @@ DesktopPluginComponent {
                 Column {
                     required property var modelData
                     width: pillsRow.pillW
-                    spacing: 2
+                    spacing: Theme.spacingXXS
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: modelData.label
                         color: root.fgMuted
                         font.family: card.tokens.fontText
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Math.max(8, Math.round(9 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.9)
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: modelData.val
                         color: root.fgPrimary
                         font.family: card.tokens.fontRounded
-                        font.weight: Font.Bold
-                        font.pixelSize: Math.max(10.5, Math.round(12.5 * root.s))
+                        font.weight: Theme.fontWeightBold
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.04)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                     }
@@ -366,7 +350,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Reusable 6-column hourly forecast strip
     Component {
         id: hourlyStrip
 
@@ -381,16 +364,17 @@ DesktopPluginComponent {
                     id: hCol
                     required property var modelData
                     width: hRow.colW
-                    spacing: Math.round(4 * root.s)
+                    spacing: card.tokens.space(Theme.spacingXS, root.s)
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: hCol.modelData.label
                         color: hCol.modelData.label === "Now" ? root.fgPrimary : root.fgSecondary
                         font.family: card.tokens.fontText
-                        font.weight: hCol.modelData.label === "Now" ? Font.Bold : Font.Medium
-                        font.pixelSize: Math.max(9, Math.round(10.5 * root.s))
+                        font.weight: hCol.modelData.label === "Now" ? Theme.fontWeightBold : Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.05)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignHCenter
                     }
 
@@ -398,17 +382,18 @@ DesktopPluginComponent {
                         anchors.horizontalCenter: parent.horizontalCenter
                         code: hCol.modelData.wCode
                         day: hCol.modelData.isDay
-                        iconSize: Math.max(16, Math.round(20 * root.s))
+                        iconSize: card.tokens.iconPx(Theme.iconSizeMedium, root.s, 1.0)
                     }
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: hCol.modelData.temp + "°"
                         color: root.fgPrimary
                         font.family: card.tokens.fontRounded
-                        font.weight: Font.Bold
-                        font.pixelSize: Math.max(11, Math.round(13.5 * root.s))
+                        font.weight: Theme.fontWeightBold
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeMedium, root.s, 0.96)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignHCenter
                     }
                 }
@@ -422,7 +407,7 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(15 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingL * 0.94, root.s)
 
             Column {
                 anchors.top: parent.top
@@ -432,16 +417,17 @@ DesktopPluginComponent {
 
                 Row {
                     width: parent.width
-                    spacing: Math.round(3 * root.s)
+                    spacing: card.tokens.space(Theme.spacingXS * 0.75, root.s)
 
-                    Text {
+                    StyledText {
                         id: smallCity
                         text: root.cityName
                         color: root.fgPrimary
                         font.family: card.tokens.fontDisplay
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Math.max(12, Math.round(14.5 * root.s))
-                        width: Math.min(implicitWidth, parent.width - (root.showLocationArrow ? Math.round(15 * root.s) : 0))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeMedium, root.s, 1.04)
+                        width: Math.min(implicitWidth, parent.width - (root.showLocationArrow ? card.tokens.space(Theme.spacingL, root.s) : 0))
+                        wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }
 
@@ -449,21 +435,22 @@ DesktopPluginComponent {
                         visible: root.showLocationArrow
                         anchors.verticalCenter: smallCity.verticalCenter
                         name: "near_me"
-                        size: Math.max(10, Math.round(12 * root.s))
+                        size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 0.75)
                         filled: true
                         color: root.fgPrimary
                     }
                 }
 
-                Text {
+                StyledText {
                     width: parent.width
                     text: root.currentTempNum + "°"
                     color: root.fgPrimary
                     font.family: card.tokens.fontDisplay
                     font.weight: Font.Light
-                    font.pixelSize: Math.max(36, Math.round(50 * root.s))
+                    font.pixelSize: Math.max(Theme.fontSizeXXLarge * 1.25, Math.round(Theme.fontSizeXXLarge * 1.78 * root.s))
                     font.features: ({ "tnum": 1 })
-                    topPadding: -Math.round(3 * root.s)
+                    wrapMode: Text.NoWrap
+                    topPadding: -card.tokens.space(Theme.spacingXS * 0.75, root.s)
                 }
             }
 
@@ -471,54 +458,55 @@ DesktopPluginComponent {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                spacing: Math.max(1, Math.round(2 * root.s))
+                spacing: Math.max(1, card.tokens.space(Theme.spacingXXS, root.s))
 
                 WeatherGlyph {
                     code: root.wCode
                     day: root.isDay
-                    iconSize: Math.max(17, Math.round(20 * root.s))
+                    iconSize: card.tokens.iconPx(Theme.iconSizeMedium, root.s, 1.0)
                 }
 
-                Text {
+                StyledText {
                     width: parent.width
                     text: root.conditionText
                     color: root.fgPrimary
                     font.family: card.tokens.fontText
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Math.max(10, Math.round(11.8 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.98)
+                    wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
 
-                Text {
+                StyledText {
                     width: parent.width
                     text: "H:" + root.highTempNum + "°  L:" + root.lowTempNum + "°"
                     color: root.fgSecondary
                     font.family: card.tokens.fontText
-                    font.weight: Font.Medium
-                    font.pixelSize: Math.max(9.5, Math.round(11.2 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.94)
                     font.features: ({ "tnum": 1 })
+                    wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
             }
         }
     }
 
-    // Layout 2: Medium (2x1) — header + 6-hour forecast strip
+    // Layout 2: Medium (2x1)
     Component {
         id: mediumLayout
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(15 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingL * 0.94, root.s)
 
-            // Top header
             Item {
                 id: medHeader
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.round(62 * root.s)
+                height: Math.round(Theme.spacingXL * 2.58 * root.s)
 
                 Column {
                     anchors.left: parent.left
@@ -528,16 +516,17 @@ DesktopPluginComponent {
 
                     Row {
                         width: parent.width
-                        spacing: Math.round(3 * root.s)
+                        spacing: card.tokens.space(Theme.spacingXS * 0.75, root.s)
 
-                        Text {
+                        StyledText {
                             id: medCity
                             text: root.cityName
                             color: root.fgPrimary
                             font.family: card.tokens.fontDisplay
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.max(12, Math.round(14.5 * root.s))
-                            width: Math.min(implicitWidth, parent.width - (root.showLocationArrow ? Math.round(15 * root.s) : 0))
+                            font.weight: Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeMedium, root.s, 1.04)
+                            width: Math.min(implicitWidth, parent.width - (root.showLocationArrow ? card.tokens.space(Theme.spacingL, root.s) : 0))
+                            wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                         }
 
@@ -545,20 +534,21 @@ DesktopPluginComponent {
                             visible: root.showLocationArrow
                             anchors.verticalCenter: medCity.verticalCenter
                             name: "near_me"
-                            size: Math.max(10, Math.round(12 * root.s))
+                            size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 0.75)
                             filled: true
                             color: root.fgPrimary
                         }
                     }
 
-                    Text {
+                    StyledText {
                         text: root.currentTempNum + "°"
                         color: root.fgPrimary
                         font.family: card.tokens.fontDisplay
                         font.weight: Font.Light
-                        font.pixelSize: Math.max(32, Math.round(44 * root.s))
+                        font.pixelSize: Math.max(Theme.fontSizeXXLarge * 1.15, Math.round(Theme.fontSizeXXLarge * 1.56 * root.s))
                         font.features: ({ "tnum": 1 })
-                        topPadding: -Math.round(4 * root.s)
+                        wrapMode: Text.NoWrap
+                        topPadding: -card.tokens.space(Theme.spacingXS, root.s)
                     }
                 }
 
@@ -566,34 +556,36 @@ DesktopPluginComponent {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     width: parent.width * 0.45
-                    spacing: Math.max(1, Math.round(2 * root.s))
+                    spacing: Math.max(1, card.tokens.space(Theme.spacingXXS, root.s))
 
                     WeatherGlyph {
                         anchors.right: parent.right
                         code: root.wCode
                         day: root.isDay
-                        iconSize: Math.max(18, Math.round(22 * root.s))
+                        iconSize: card.tokens.iconPx(Theme.iconSizeMedium, root.s, 1.1)
                     }
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: root.conditionText
                         color: root.fgPrimary
                         font.family: card.tokens.fontText
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Math.max(10, Math.round(11.8 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.98)
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: "H:" + root.highTempNum + "°  L:" + root.lowTempNum + "°"
                         color: root.fgSecondary
                         font.family: card.tokens.fontText
-                        font.weight: Font.Medium
-                        font.pixelSize: Math.max(9.5, Math.round(11.2 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.94)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignRight
                     }
                 }
@@ -602,10 +594,10 @@ DesktopPluginComponent {
             Rectangle {
                 id: medDivider
                 anchors.top: medHeader.bottom
-                anchors.topMargin: Math.round(6 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 1
+                height: Math.max(1, Math.round(Theme.spacingXXS / 2))
                 color: root.dividerColor
             }
 
@@ -614,27 +606,26 @@ DesktopPluginComponent {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.topMargin: Math.round(9 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS * 1.12, root.s)
                 sourceComponent: root.hourlySlice.length > 0 ? hourlyStrip : summaryPills
             }
         }
     }
 
-    // Layout 3: Large (2x2) — header + hourly strip + 5-day forecast with gradient range bars
+    // Layout 3: Large (2x2)
     Component {
         id: largeLayout
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(16 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingL, root.s)
 
-            // Header
             Item {
                 id: lgHeader
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.round(62 * root.s)
+                height: Math.round(Theme.spacingXL * 2.58 * root.s)
 
                 Column {
                     anchors.left: parent.left
@@ -643,16 +634,17 @@ DesktopPluginComponent {
 
                     Row {
                         width: parent.width
-                        spacing: Math.round(3 * root.s)
+                        spacing: card.tokens.space(Theme.spacingXS * 0.75, root.s)
 
-                        Text {
+                        StyledText {
                             id: lgCity
                             text: root.cityName
                             color: root.fgPrimary
                             font.family: card.tokens.fontDisplay
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.max(13, Math.round(15 * root.s))
-                            width: Math.min(implicitWidth, parent.width - (root.showLocationArrow ? Math.round(15 * root.s) : 0))
+                            font.weight: Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeMedium, root.s, 1.07)
+                            width: Math.min(implicitWidth, parent.width - (root.showLocationArrow ? card.tokens.space(Theme.spacingL, root.s) : 0))
+                            wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                         }
 
@@ -660,20 +652,21 @@ DesktopPluginComponent {
                             visible: root.showLocationArrow
                             anchors.verticalCenter: lgCity.verticalCenter
                             name: "near_me"
-                            size: Math.max(10, Math.round(12 * root.s))
+                            size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 0.75)
                             filled: true
                             color: root.fgPrimary
                         }
                     }
 
-                    Text {
+                    StyledText {
                         text: root.currentTempNum + "°"
                         color: root.fgPrimary
                         font.family: card.tokens.fontDisplay
                         font.weight: Font.Light
-                        font.pixelSize: Math.max(32, Math.round(44 * root.s))
+                        font.pixelSize: Math.max(Theme.fontSizeXXLarge * 1.15, Math.round(Theme.fontSizeXXLarge * 1.56 * root.s))
                         font.features: ({ "tnum": 1 })
-                        topPadding: -Math.round(4 * root.s)
+                        wrapMode: Text.NoWrap
+                        topPadding: -card.tokens.space(Theme.spacingXS, root.s)
                     }
                 }
 
@@ -681,34 +674,36 @@ DesktopPluginComponent {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     width: parent.width * 0.45
-                    spacing: Math.max(1, Math.round(2 * root.s))
+                    spacing: Math.max(1, card.tokens.space(Theme.spacingXXS, root.s))
 
                     WeatherGlyph {
                         anchors.right: parent.right
                         code: root.wCode
                         day: root.isDay
-                        iconSize: Math.max(18, Math.round(22 * root.s))
+                        iconSize: card.tokens.iconPx(Theme.iconSizeMedium, root.s, 1.1)
                     }
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: root.conditionText
                         color: root.fgPrimary
                         font.family: card.tokens.fontText
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Math.max(10, Math.round(11.8 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.98)
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         text: "H:" + root.highTempNum + "°  L:" + root.lowTempNum + "°"
                         color: root.fgSecondary
                         font.family: card.tokens.fontText
-                        font.weight: Font.Medium
-                        font.pixelSize: Math.max(9.5, Math.round(11.2 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.94)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignRight
                     }
                 }
@@ -717,44 +712,43 @@ DesktopPluginComponent {
             Rectangle {
                 id: lgDiv1
                 anchors.top: lgHeader.bottom
-                anchors.topMargin: Math.round(6 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 1
+                height: Math.max(1, Math.round(Theme.spacingXXS / 2))
                 color: root.dividerColor
             }
 
             Loader {
                 id: lgHourly
                 anchors.top: lgDiv1.bottom
-                anchors.topMargin: Math.round(9 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS * 1.12, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.round(56 * root.s)
+                height: Math.round(Theme.spacingXL * 2.33 * root.s)
                 sourceComponent: root.hourlySlice.length > 0 ? hourlyStrip : summaryPills
             }
 
             Rectangle {
                 id: lgDiv2
                 anchors.top: lgHourly.bottom
-                anchors.topMargin: Math.round(8 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 1
+                height: Math.max(1, Math.round(Theme.spacingXXS / 2))
                 color: root.dividerColor
             }
 
-            // 5-day daily forecast list with Apple range bars
             Column {
                 id: dailyCol
                 anchors.top: lgDiv2.bottom
-                anchors.topMargin: Math.round(8 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 spacing: 0
 
-                readonly property real rowH: Math.max(20, height / Math.max(1, root.dailySlice.length))
+                readonly property real rowH: Math.max(Theme.iconSizeMedium, height / Math.max(1, root.dailySlice.length))
 
                 Repeater {
                     model: root.dailySlice
@@ -770,53 +764,54 @@ DesktopPluginComponent {
                         readonly property real endFrac: Math.max(startFrac + 0.06, Math.min(1, (modelData.tempMax - root.spanMin) / span))
                         readonly property real curFrac: Math.max(0, Math.min(1, (root.currentTempNum - root.spanMin) / span))
 
-                        Text {
+                        StyledText {
                             id: dLabel
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.round(48 * root.s)
+                            width: Math.round(Theme.spacingXL * 2 * root.s)
                             text: dRow.modelData.label
                             color: root.fgPrimary
                             font.family: card.tokens.fontDisplay
-                            font.weight: dRow.modelData.isToday ? Font.Bold : Font.DemiBold
-                            font.pixelSize: Math.max(10.5, Math.round(12.2 * root.s))
+                            font.weight: dRow.modelData.isToday ? Theme.fontWeightBold : Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.02)
+                            wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                         }
 
                         WeatherGlyph {
                             id: dIcon
                             anchors.left: dLabel.right
-                            anchors.leftMargin: Math.round(4 * root.s)
+                            anchors.leftMargin: card.tokens.space(Theme.spacingXS, root.s)
                             anchors.verticalCenter: parent.verticalCenter
                             code: dRow.modelData.wCode
                             day: true
-                            iconSize: Math.max(15, Math.round(17 * root.s))
+                            iconSize: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 1.06)
                         }
 
-                        Text {
+                        StyledText {
                             id: dLow
                             anchors.left: dIcon.right
-                            anchors.leftMargin: Math.round(10 * root.s)
+                            anchors.leftMargin: card.tokens.space(Theme.spacingS * 1.25, root.s)
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.round(28 * root.s)
+                            width: Math.round(Theme.spacingXL * 1.15 * root.s)
                             text: dRow.modelData.tempMin + "°"
                             color: root.fgSecondary
                             font.family: card.tokens.fontRounded
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.max(10, Math.round(12 * root.s))
+                            font.weight: Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.0)
                             font.features: ({ "tnum": 1 })
+                            wrapMode: Text.NoWrap
                             horizontalAlignment: Text.AlignRight
                         }
 
-                        // Apple Weather temperature range bar
                         Item {
                             id: barTrack
                             anchors.left: dLow.right
-                            anchors.leftMargin: Math.round(8 * root.s)
+                            anchors.leftMargin: card.tokens.space(Theme.spacingS, root.s)
                             anchors.right: dHigh.left
-                            anchors.rightMargin: Math.round(8 * root.s)
+                            anchors.rightMargin: card.tokens.space(Theme.spacingS, root.s)
                             anchors.verticalCenter: parent.verticalCenter
-                            height: Math.max(4, Math.round(5 * root.s))
+                            height: Math.max(Theme.spacingXS, Math.round(Theme.spacingXS * 1.25 * root.s))
 
                             Rectangle {
                                 anchors.fill: parent
@@ -838,32 +833,32 @@ DesktopPluginComponent {
                                 }
                             }
 
-                            // Current temp white indicator dot on Today's bar
                             Rectangle {
                                 visible: dRow.modelData.isToday
                                 x: Math.max(0, Math.min(barTrack.width - width, barTrack.width * dRow.curFrac - width / 2))
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(6, Math.round(7.5 * root.s))
+                                width: Math.max(Theme.spacingS * 0.75, Math.round(Theme.spacingS * 0.94 * root.s))
                                 height: width
                                 radius: width / 2
-                                color: "#FFFFFF"
-                                border.width: 1
-                                border.color: "#4D000000"
+                                color: card.tokens.onOverlayText(1.0)
+                                border.width: Math.max(1, Math.round(Theme.spacingXXS / 2))
+                                border.color: card.tokens.overlayScrim(0.30)
                                 antialiasing: true
                             }
                         }
 
-                        Text {
+                        StyledText {
                             id: dHigh
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.round(28 * root.s)
+                            width: Math.round(Theme.spacingXL * 1.15 * root.s)
                             text: dRow.modelData.tempMax + "°"
                             color: root.fgPrimary
                             font.family: card.tokens.fontRounded
-                            font.weight: Font.Bold
-                            font.pixelSize: Math.max(10, Math.round(12 * root.s))
+                            font.weight: Theme.fontWeightBold
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.0)
                             font.features: ({ "tnum": 1 })
+                            wrapMode: Text.NoWrap
                             horizontalAlignment: Text.AlignRight
                         }
                     }

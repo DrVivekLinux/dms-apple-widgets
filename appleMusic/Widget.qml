@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
+import qs.Common
 import qs.Services
 import qs.DCommon.Widgets
 import qs.Modules.Plugins
@@ -10,10 +11,10 @@ import qs.Modules.Plugins
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 340
-    property real defaultHeight: 170
-    minWidth: 150
-    minHeight: 150
+    property real defaultWidth: Math.round(Theme.spacingXL * 14.2)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.1)
+    minWidth: Math.round(Theme.spacingXL * 6.2)
+    minHeight: Math.round(Theme.spacingXL * 6.2)
     property bool forceSquare: false
     property bool acceptsKeyboardFocus: false
 
@@ -46,12 +47,13 @@ DesktopPluginComponent {
     readonly property bool usePinkIdle: !hasPlayer && idleStyle !== "dark"
     readonly property bool forceWhiteText: useArtBackdrop || usePinkIdle
 
-    readonly property color fgPrimary: forceWhiteText ? "#FFFFFF" : card.tokens.textPrimary(appearance)
-    readonly property color fgSecondary: forceWhiteText ? "#B3FFFFFF" : card.tokens.textSecondary(appearance)
-    readonly property color fgTertiary: forceWhiteText ? "#73FFFFFF" : card.tokens.textTertiary(appearance)
-    readonly property color controlBg: forceWhiteText ? "#29FFFFFF" : (appearance === "light" ? "#14000000" : "#24FFFFFF")
-    readonly property color controlHoverBg: forceWhiteText ? "#40FFFFFF" : (appearance === "light" ? "#22000000" : "#38FFFFFF")
-    readonly property color borderCol: (useArtBackdrop || usePinkIdle) ? "#29FFFFFF" : card.tokens.cardBorder(appearance)
+    readonly property color fgPrimary: forceWhiteText ? card.tokens.onOverlayText(1.0) : card.tokens.textPrimary(appearance)
+    readonly property color fgSecondary: forceWhiteText ? card.tokens.onOverlayText(0.72) : card.tokens.textSecondary(appearance)
+    readonly property color controlBg: forceWhiteText ? card.tokens.onOverlayText(0.16) : card.tokens.subtleFill(appearance, 0.14)
+    readonly property color controlHoverBg: forceWhiteText ? card.tokens.onOverlayText(0.25) : card.tokens.subtleFill(appearance, 0.22)
+    readonly property color borderCol: (useArtBackdrop || usePinkIdle) ? card.tokens.onOverlayText(0.16) : card.tokens.cardBorder(appearance)
+    readonly property color accentTop: Qt.lighter(card.tokens.musicPink, 1.18)
+    readonly property color accentBottom: Qt.darker(card.tokens.musicPink, 1.12)
 
     readonly property bool shouldHide: hideWhenIdle && !hasPlayer
 
@@ -104,7 +106,6 @@ DesktopPluginComponent {
         cardRadius: root.cardRad
         borderColor: root.borderCol
 
-        // Shared art probe for blurred backdrop & status detection
         Image {
             id: artProbe
             anchors.fill: parent
@@ -118,7 +119,6 @@ DesktopPluginComponent {
             layer.enabled: root.useArtBackdrop
         }
 
-        // Blurred album art backdrop (Medium + Small when enabled)
         MultiEffect {
             anchors.fill: parent
             source: artProbe
@@ -129,53 +129,48 @@ DesktopPluginComponent {
             autoPaddingEnabled: false
         }
 
-        // Dark translucent scrim over blurred artwork for crisp white typography
         Rectangle {
             anchors.fill: parent
             visible: root.useArtBackdrop
-            color: Qt.rgba(18 / 255, 18 / 255, 22 / 255, 0.58)
+            color: card.tokens.overlayScrim(0.58)
         }
 
-        // Classic Apple Music pink-red idle gradient
         Rectangle {
             anchors.fill: parent
             visible: root.usePinkIdle
             gradient: Gradient {
                 orientation: Gradient.Vertical
-                GradientStop { position: 0.0; color: "#FB5C74" }
-                GradientStop { position: 1.0; color: "#FA233B" }
+                GradientStop { position: 0.0; color: root.accentTop }
+                GradientStop { position: 1.0; color: root.accentBottom }
             }
         }
 
-        // Content layout switcher
         Loader {
             anchors.fill: parent
             sourceComponent: root.isWide ? mediumLayout : smallLayout
         }
     }
 
-    // Reusable Apple Music pink-red artwork placeholder gradient
     component PinkPlaceholder: Rectangle {
         gradient: Gradient {
             orientation: Gradient.Vertical
-            GradientStop { position: 0.0; color: "#FB5C74" }
-            GradientStop { position: 1.0; color: "#FA233B" }
+            GradientStop { position: 0.0; color: root.accentTop }
+            GradientStop { position: 1.0; color: root.accentBottom }
         }
 
         DIcon {
             anchors.centerIn: parent
             name: "music_note"
-            size: Math.max(18, Math.round(Math.min(parent.width, parent.height) * 0.44))
+            size: Math.max(Theme.iconSizeMedium, Math.round(Math.min(parent.width, parent.height) * 0.44))
             filled: true
-            color: "#E6FFFFFF"
+            color: card.tokens.onOverlayText(0.90)
         }
     }
 
-    // Reusable crisp circular transport icon button
     component TransportBtn: Item {
         id: btn
         property string iconName: ""
-        property real iconSize: 18
+        property real iconSize: Theme.iconSizeMedium
         property bool enabledAction: true
         property bool filledCircle: false
         property color bgColor: filledCircle ? root.controlBg : "transparent"
@@ -217,46 +212,44 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(14 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingM * 1.15, root.s)
 
-            // Idle centered emblem
             Item {
                 visible: !root.hasPlayer
                 anchors.fill: parent
 
                 Column {
                     anchors.centerIn: parent
-                    spacing: Math.round(6 * root.s)
+                    spacing: card.tokens.space(Theme.spacingS * 0.75, root.s)
 
                     DIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: "music_note"
-                        size: Math.max(28, Math.round(42 * root.s))
+                        size: card.tokens.iconPx(Theme.iconSizeLarge, root.s, 1.3)
                         filled: true
-                        color: root.usePinkIdle ? "#F2FFFFFF" : card.tokens.musicPink
+                        color: root.usePinkIdle ? card.tokens.onOverlayText(0.95) : card.tokens.musicPink
                     }
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "Not Playing"
                         color: root.fgPrimary
                         font.family: card.tokens.fontDisplay
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Math.max(12, Math.round(14 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeMedium, root.s, 1.0)
+                        wrapMode: Text.NoWrap
                     }
                 }
             }
 
-            // Active player 2-column layout
             Item {
                 id: activeContent
                 visible: root.hasPlayer
                 anchors.fill: parent
 
                 readonly property real artSize: Math.round(height)
-                readonly property real artRad: Math.max(8, Math.round(14 * root.s))
+                readonly property real artRad: Math.max(Theme.cornerRadiusXS, Math.round(Theme.cornerRadiusL * root.s))
 
-                // Left square rounded album art
                 Item {
                     id: artBox
                     anchors.left: parent.left
@@ -267,7 +260,7 @@ DesktopPluginComponent {
                     ClippingRectangle {
                         anchors.fill: parent
                         radius: activeContent.artRad
-                        color: "#1F000000"
+                        color: card.tokens.overlayScrim(0.14)
                         antialiasing: true
                         contentUnderBorder: true
 
@@ -295,8 +288,8 @@ DesktopPluginComponent {
                         anchors.fill: parent
                         radius: activeContent.artRad
                         color: "transparent"
-                        border.width: 1
-                        border.color: "#24FFFFFF"
+                        border.width: Math.max(1, Math.round(Theme.spacingXXS / 2))
+                        border.color: card.tokens.onOverlayText(0.14)
                         antialiasing: true
                     }
 
@@ -308,21 +301,19 @@ DesktopPluginComponent {
                     }
                 }
 
-                // Right column: source badge, metadata, progress, transport
                 Item {
                     anchors.left: artBox.right
-                    anchors.leftMargin: Math.round(14 * root.s)
+                    anchors.leftMargin: card.tokens.space(Theme.spacingM * 1.15, root.s)
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
 
-                    // Top-right player badge / switcher pill
                     Rectangle {
                         id: sourcePill
                         anchors.top: parent.top
                         anchors.right: parent.right
-                        height: Math.max(16, Math.round(20 * root.s))
-                        width: pillRow.implicitWidth + Math.round(10 * root.s)
+                        height: Math.max(Theme.iconSizeSmall, Math.round(Theme.iconSizeMedium * root.s))
+                        width: pillRow.implicitWidth + card.tokens.space(Theme.spacingS * 1.2, root.s)
                         radius: height / 2
                         color: root.playerCount > 1
                             ? (pillMouse.containsMouse ? root.controlHoverBg : root.controlBg)
@@ -332,24 +323,25 @@ DesktopPluginComponent {
                         Row {
                             id: pillRow
                             anchors.centerIn: parent
-                            spacing: Math.round(3 * root.s)
+                            spacing: card.tokens.space(Theme.spacingXS * 0.75, root.s)
 
                             DIcon {
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: "music_note"
-                                size: Math.max(10, Math.round(12 * root.s))
+                                size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 0.75)
                                 filled: true
-                                color: root.useArtBackdrop ? "#D9FFFFFF" : card.tokens.musicPink
+                                color: root.useArtBackdrop ? card.tokens.onOverlayText(0.85) : card.tokens.musicPink
                             }
 
-                            Text {
+                            StyledText {
                                 visible: root.playerCount > 1
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.player?.identity || "Switch"
                                 color: root.fgSecondary
                                 font.family: card.tokens.fontText
-                                font.weight: Font.Medium
-                                font.pixelSize: Math.max(8, Math.round(9 * root.s))
+                                font.weight: Theme.fontWeightMedium
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.9)
+                                wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
                             }
@@ -365,53 +357,53 @@ DesktopPluginComponent {
                         }
                     }
 
-                    // Track title & artist
                     Column {
                         id: metaCol
                         anchors.left: parent.left
                         anchors.right: sourcePill.left
-                        anchors.rightMargin: Math.round(6 * root.s)
+                        anchors.rightMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
                         anchors.top: parent.top
-                        anchors.topMargin: Math.round(2 * root.s)
-                        spacing: Math.max(1, Math.round(2 * root.s))
+                        anchors.topMargin: card.tokens.space(Theme.spacingXXS, root.s)
+                        spacing: Math.max(1, card.tokens.space(Theme.spacingXXS, root.s))
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: root.title || "Unknown Title"
                             color: root.fgPrimary
                             font.family: card.tokens.fontDisplay
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.max(12, Math.round(15 * root.s))
+                            font.weight: Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeMedium, root.s, 1.07)
+                            wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                             maximumLineCount: 1
                         }
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: root.artist || root.album || (root.player?.identity ?? "")
                             color: root.fgSecondary
                             font.family: card.tokens.fontText
-                            font.weight: Font.Normal
-                            font.pixelSize: Math.max(10, Math.round(12 * root.s))
+                            font.weight: Theme.fontWeight
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.0)
+                            wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                             maximumLineCount: 1
                         }
                     }
 
-                    // Progress bar + timestamps
                     Column {
                         id: progressCol
                         visible: root.canShowProgress
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: transportRow.top
-                        anchors.bottomMargin: Math.round(8 * root.s)
-                        spacing: Math.round(3 * root.s)
+                        anchors.bottomMargin: card.tokens.space(Theme.spacingS, root.s)
+                        spacing: card.tokens.space(Theme.spacingXS * 0.75, root.s)
 
                         Item {
                             id: seekTrack
                             width: parent.width
-                            height: Math.max(10, Math.round(12 * root.s))
+                            height: Math.max(Theme.spacingS * 1.25, card.tokens.space(Theme.spacingM, root.s))
 
                             readonly property real ratio: root.length > 0 ? Math.max(0, Math.min(1, root.position / root.length)) : 0
 
@@ -419,9 +411,9 @@ DesktopPluginComponent {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                height: Math.max(3, Math.round(3.5 * root.s))
+                                height: Math.max(Theme.spacingXXS * 1.5, Math.round(Theme.spacingXS * 0.9 * root.s))
                                 radius: height / 2
-                                color: "#38FFFFFF"
+                                color: root.forceWhiteText ? card.tokens.onOverlayText(0.22) : card.tokens.subtleFill(root.appearance, 0.20)
                                 antialiasing: true
 
                                 Rectangle {
@@ -451,59 +443,60 @@ DesktopPluginComponent {
 
                         Item {
                             width: parent.width
-                            height: Math.max(10, Math.round(12 * root.s))
+                            height: Math.max(Theme.fontSizeXSmall, card.tokens.space(Theme.spacingM, root.s))
 
-                            Text {
+                            StyledText {
                                 anchors.left: parent.left
                                 text: root.formatTime(root.position)
                                 color: root.fgSecondary
                                 font.family: card.tokens.fontText
-                                font.pixelSize: Math.max(8, Math.round(9.5 * root.s))
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.95)
                                 font.features: ({ "tnum": 1 })
+                                wrapMode: Text.NoWrap
                             }
 
-                            Text {
+                            StyledText {
                                 anchors.right: parent.right
                                 text: "-" + root.formatTime(Math.max(0, root.length - root.position))
                                 color: root.fgSecondary
                                 font.family: card.tokens.fontText
-                                font.pixelSize: Math.max(8, Math.round(9.5 * root.s))
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.95)
                                 font.features: ({ "tnum": 1 })
+                                wrapMode: Text.NoWrap
                             }
                         }
                     }
 
-                    // Transport controls row
                     Row {
                         id: transportRow
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        spacing: Math.round(12 * root.s)
+                        spacing: card.tokens.space(Theme.spacingM, root.s)
 
                         TransportBtn {
-                            width: Math.max(24, Math.round(30 * root.s))
+                            width: Math.max(Theme.iconSize, Math.round(Theme.iconSizeLarge * 0.94 * root.s))
                             height: width
                             iconName: "skip_previous"
-                            iconSize: Math.max(16, Math.round(21 * root.s))
+                            iconSize: card.tokens.iconPx(Theme.iconSizeMedium, root.s, 1.05)
                             enabledAction: !!(root.player?.canGoPrevious || root.player?.canSeek)
                             onClicked: MprisController.previousOrRewind()
                         }
 
                         TransportBtn {
-                            width: Math.max(28, Math.round(36 * root.s))
+                            width: Math.max(Theme.iconSize * 1.15, Math.round(Theme.iconSizeLarge * 1.12 * root.s))
                             height: width
                             iconName: root.isPlaying ? "pause" : "play_arrow"
-                            iconSize: Math.max(19, Math.round(24 * root.s))
+                            iconSize: card.tokens.iconPx(Theme.iconSize, root.s, 1.0)
                             filledCircle: true
                             enabledAction: !!(root.player?.canTogglePlaying)
                             onClicked: MprisController.playPause()
                         }
 
                         TransportBtn {
-                            width: Math.max(24, Math.round(30 * root.s))
+                            width: Math.max(Theme.iconSize, Math.round(Theme.iconSizeLarge * 0.94 * root.s))
                             height: width
                             iconName: "skip_next"
-                            iconSize: Math.max(16, Math.round(21 * root.s))
+                            iconSize: card.tokens.iconPx(Theme.iconSizeMedium, root.s, 1.05)
                             enabledAction: !!(root.player?.canGoNext)
                             onClicked: MprisController.next()
                         }
@@ -518,10 +511,8 @@ DesktopPluginComponent {
         id: smallLayout
 
         Item {
-            id: smallRoot
             anchors.fill: parent
 
-            // Full-bleed album art or pink idle gradient
             Item {
                 visible: root.hasPlayer
                 anchors.fill: parent
@@ -545,7 +536,6 @@ DesktopPluginComponent {
                     )
                 }
 
-                // Bottom dark gradient scrim for readable title/artist
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -553,12 +543,11 @@ DesktopPluginComponent {
                     height: Math.round(parent.height * 0.60)
                     gradient: Gradient {
                         orientation: Gradient.Vertical
-                        GradientStop { position: 0.0; color: "#00000000" }
-                        GradientStop { position: 1.0; color: "#D9000000" }
+                        GradientStop { position: 0.0; color: card.tokens.overlayScrim(0.0) }
+                        GradientStop { position: 1.0; color: card.tokens.overlayScrim(0.85) }
                     }
                 }
 
-                // Click album art to raise player
                 MouseArea {
                     anchors.fill: parent
                     enabled: !!(root.player?.canRaise)
@@ -566,37 +555,37 @@ DesktopPluginComponent {
                     onClicked: root.raisePlayer()
                 }
 
-                // Bottom-left metadata + bottom-right frosted Play/Pause
                 Row {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.margins: Math.round(12 * root.s)
-                    spacing: Math.round(8 * root.s)
+                    anchors.margins: card.tokens.space(Theme.spacingM, root.s)
+                    spacing: card.tokens.space(Theme.spacingS, root.s)
 
                     Column {
                         width: parent.width - playTileBtn.width - parent.spacing
                         anchors.bottom: parent.bottom
                         spacing: 1
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: root.title || "Unknown Title"
-                            color: "#FFFFFF"
+                            color: card.tokens.onOverlayText(1.0)
                             font.family: card.tokens.fontDisplay
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.max(10.5, Math.round(12.5 * root.s))
+                            font.weight: Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.04)
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
                         }
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: root.artist || root.album || (root.player?.identity ?? "")
-                            color: "#BFFFFFFF"
+                            color: card.tokens.onOverlayText(0.75)
                             font.family: card.tokens.fontText
-                            font.pixelSize: Math.max(9, Math.round(10.5 * root.s))
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.05)
+                            wrapMode: Text.NoWrap
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
@@ -605,41 +594,41 @@ DesktopPluginComponent {
                     TransportBtn {
                         id: playTileBtn
                         anchors.bottom: parent.bottom
-                        width: Math.max(26, Math.round(30 * root.s))
+                        width: Math.max(Theme.iconSize, Math.round(Theme.iconSizeLarge * 0.94 * root.s))
                         height: width
                         iconName: root.isPlaying ? "pause" : "play_arrow"
-                        iconSize: Math.max(16, Math.round(19 * root.s))
+                        iconSize: card.tokens.iconPx(Theme.iconSizeMedium, root.s, 0.95)
                         filledCircle: true
-                        bgColor: "#40000000"
-                        hoverBgColor: "#66000000"
-                        tintColor: "#FFFFFF"
+                        bgColor: card.tokens.overlayScrim(0.32)
+                        hoverBgColor: card.tokens.overlayScrim(0.48)
+                        tintColor: card.tokens.onOverlayText(1.0)
                         enabledAction: !!(root.player?.canTogglePlaying)
                         onClicked: MprisController.playPause()
                     }
                 }
             }
 
-            // Idle small tile
             Column {
                 visible: !root.hasPlayer
                 anchors.centerIn: parent
-                spacing: Math.round(6 * root.s)
+                spacing: card.tokens.space(Theme.spacingS * 0.75, root.s)
 
                 DIcon {
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: "music_note"
-                    size: Math.max(30, Math.round(44 * root.s))
+                    size: card.tokens.iconPx(Theme.iconSizeLarge, root.s, 1.38)
                     filled: true
-                    color: root.usePinkIdle ? "#F2FFFFFF" : card.tokens.musicPink
+                    color: root.usePinkIdle ? card.tokens.onOverlayText(0.95) : card.tokens.musicPink
                 }
 
-                Text {
+                StyledText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "Not Playing"
                     color: root.fgPrimary
                     font.family: card.tokens.fontDisplay
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Math.max(11, Math.round(13 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.08)
+                    wrapMode: Text.NoWrap
                 }
             }
         }

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import qs.Common
@@ -9,10 +8,10 @@ import qs.Modules.Plugins
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 340
-    property real defaultHeight: 180
-    minWidth: 160
-    minHeight: 160
+    property real defaultWidth: Math.round(Theme.spacingXL * 14.2)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.5)
+    minWidth: Math.round(Theme.spacingXL * 6.7)
+    minHeight: Math.round(Theme.spacingXL * 6.7)
     property bool forceSquare: false
     property bool acceptsKeyboardFocus: true
 
@@ -21,7 +20,6 @@ DesktopPluginComponent {
     readonly property string accentKey: root.pluginData.accentColor ?? "blue"
     readonly property bool showCompleted: root.pluginData.showCompleted ?? false
     readonly property bool showAddButton: root.pluginData.showAddButton ?? true
-    readonly property bool isDark: appearance !== "light"
 
     readonly property string defaultFilePath: Paths.strip(Paths.config) + "/apple-reminders.json"
     readonly property string configuredPath: (root.pluginData.filePath ?? "").trim()
@@ -31,15 +29,15 @@ DesktopPluginComponent {
     readonly property color accentColor: {
         switch (accentKey) {
         case "orange":
-            return "#FF9F0A";
+            return card.tokens.orange;
         case "red":
-            return "#FF453A";
+            return card.tokens.red;
         case "green":
-            return "#30D158";
+            return card.tokens.green;
         case "purple":
-            return "#BF5AF2";
+            return card.tokens.purple;
         default:
-            return "#0A84FF";
+            return card.tokens.blue;
         }
     }
 
@@ -52,8 +50,8 @@ DesktopPluginComponent {
     readonly property color textPrimary: card.tokens.textPrimary(appearance)
     readonly property color textSecondary: card.tokens.textSecondary(appearance)
     readonly property color textTertiary: card.tokens.textTertiary(appearance)
-    readonly property color ringMuted: isDark ? "#59EBEBF5" : "#403C3C43"
-    readonly property color hairline: isDark ? "#14FFFFFF" : "#14000000"
+    readonly property color ringMuted: Theme.withAlpha(textPrimary, 0.35)
+    readonly property color hairline: card.tokens.innerHairline(appearance)
 
     property var tasks: []
     property var mdLines: []
@@ -62,6 +60,7 @@ DesktopPluginComponent {
     property bool isSaving: false
     property string lastSavedRaw: ""
     property int _nextSeq: 1
+    property var _ensuredDirs: ({})
 
     readonly property int incompleteCount: {
         let count = 0;
@@ -85,10 +84,15 @@ DesktopPluginComponent {
         return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
     }
 
-    function ensureParentDir(filePath) {
+    function ensureParentDirOnce(filePath) {
         const idx = (filePath || "").lastIndexOf("/");
-        if (idx > 0)
-            Quickshell.execDetached(["mkdir", "-p", filePath.substring(0, idx)]);
+        if (idx <= 0)
+            return;
+        const dir = filePath.substring(0, idx);
+        if (root._ensuredDirs[dir])
+            return;
+        root._ensuredDirs[dir] = true;
+        Quickshell.execDetached(["mkdir", "-p", dir]);
     }
 
     function isOverdue(dueStr, isDone) {
@@ -172,9 +176,8 @@ DesktopPluginComponent {
     }
 
     function serializeContent() {
-        if (root.isMarkdown) {
+        if (root.isMarkdown)
             return root.mdLines.join("\n");
-        }
         const clean = root.tasks.map(t => ({
             id: t.id,
             title: t.title,
@@ -185,7 +188,6 @@ DesktopPluginComponent {
     }
 
     function saveNow() {
-        ensureParentDir(root.resolvedFilePath);
         const raw = serializeContent();
         root.isSaving = true;
         root.lastSavedRaw = raw;
@@ -255,7 +257,6 @@ DesktopPluginComponent {
         if (!task)
             return;
         const id = task.id;
-        // Undo pending completion immediately
         if (root.pendingCompleteDeadlines[id]) {
             const copy = Object.assign({}, root.pendingCompleteDeadlines);
             delete copy[id];
@@ -266,7 +267,6 @@ DesktopPluginComponent {
             setTaskDone(id, !task.done);
             return;
         }
-        // Grace-period completion (750ms) so user can undo before it disappears
         const copy = Object.assign({}, root.pendingCompleteDeadlines);
         copy[id] = Date.now() + 750;
         root.pendingCompleteDeadlines = copy;
@@ -310,13 +310,13 @@ DesktopPluginComponent {
 
     onResolvedFilePathChanged: {
         pendingCompleteDeadlines = {};
-        ensureParentDir(resolvedFilePath);
+        ensureParentDirOnce(resolvedFilePath);
         lastSavedRaw = "";
         dataFile.reload();
     }
 
     Component.onCompleted: {
-        ensureParentDir(resolvedFilePath);
+        ensureParentDirOnce(resolvedFilePath);
     }
 
     FileView {
@@ -386,29 +386,29 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.leftMargin: Math.round(14 * root.s)
-            anchors.rightMargin: Math.round(14 * root.s)
-            anchors.topMargin: Math.round(12 * root.s)
-            anchors.bottomMargin: Math.round(10 * root.s)
+            anchors.leftMargin: card.tokens.space(Theme.spacingM * 1.15, root.s)
+            anchors.rightMargin: card.tokens.space(Theme.spacingM * 1.15, root.s)
+            anchors.topMargin: card.tokens.space(Theme.spacingM, root.s)
+            anchors.bottomMargin: card.tokens.space(Theme.spacingM * 0.85, root.s)
 
-            // Header row: colored title left, count + "+" button right
             Item {
                 id: headerRow
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.max(26, Math.round(30 * root.s))
+                height: Math.max(Theme.iconSize, Math.round(Theme.spacingXL * 1.25 * root.s))
 
-                Text {
+                StyledText {
                     anchors.left: parent.left
                     anchors.right: headerRight.left
-                    anchors.rightMargin: Math.round(8 * root.s)
+                    anchors.rightMargin: card.tokens.space(Theme.spacingS, root.s)
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.listTitle
                     color: root.accentColor
                     font.family: card.tokens.fontDisplay
-                    font.weight: Font.Bold
-                    font.pixelSize: Math.max(13, Math.round(16 * root.s))
+                    font.weight: Theme.fontWeightBold
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeLarge, root.s, 1.0)
+                    wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
@@ -417,33 +417,34 @@ DesktopPluginComponent {
                     id: headerRight
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Math.round(7 * root.s)
+                    spacing: card.tokens.space(Theme.spacingS * 0.88, root.s)
 
-                    Text {
+                    StyledText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.incompleteCount.toString()
                         color: root.textPrimary
                         font.family: card.tokens.fontRounded
-                        font.weight: Font.Bold
-                        font.pixelSize: Math.max(17, Math.round(22 * root.s))
+                        font.weight: Theme.fontWeightBold
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeXLarge, root.s, 1.1)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                     }
 
                     Rectangle {
                         visible: root.showAddButton
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(20, Math.round(22 * root.s))
+                        width: Math.max(Theme.iconSizeMedium, Math.round(Theme.iconSize * 0.92 * root.s))
                         height: width
                         radius: width / 2
                         color: addMouse.containsMouse
-                            ? (root.isDark ? "#33FFFFFF" : "#1F000000")
-                            : (root.isDark ? "#1FFFFFFF" : "#12000000")
+                            ? card.tokens.subtleFill(root.appearance, 0.20)
+                            : card.tokens.subtleFill(root.appearance, 0.12)
                         antialiasing: true
 
                         DIcon {
                             anchors.centerIn: parent
                             name: root.addingTask ? "close" : "add"
-                            size: Math.max(13, Math.round(15 * root.s))
+                            size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 0.94)
                             color: root.accentColor
                         }
 
@@ -462,44 +463,49 @@ DesktopPluginComponent {
                 }
             }
 
-            // Inline Quick-Add input row
+            // Inline Quick-Add using DMS DTextField
             Item {
                 id: addRow
                 visible: root.addingTask
                 anchors.top: headerRow.bottom
-                anchors.topMargin: Math.round(4 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingXS, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: visible ? Math.max(28, Math.round(32 * root.s)) : 0
+                height: visible ? Math.max(Theme.iconSize * 1.16, Math.round(Theme.spacingXL * 1.33 * root.s)) : 0
 
                 Rectangle {
                     id: addCircle
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(15, Math.round(17 * root.s))
+                    width: Math.max(Theme.iconSizeSmall * 0.94, Math.round(Theme.iconSizeSmall * 1.06 * root.s))
                     height: width
                     radius: width / 2
                     color: "transparent"
-                    border.width: 1.5
+                    border.width: Math.max(1.5, Math.round(Theme.spacingXXS * 0.75))
                     border.color: root.accentColor
                     antialiasing: true
                 }
 
-                TextField {
+                DTextField {
                     id: newTaskInput
                     anchors.left: addCircle.right
-                    anchors.leftMargin: Math.round(9 * root.s)
+                    anchors.leftMargin: card.tokens.space(Theme.spacingS * 1.12, root.s)
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    padding: 0
-                    background: null
-                    color: root.textPrimary
-                    selectionColor: Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.35)
-                    selectedTextColor: root.textPrimary
+                    height: parent.height
+                    controlHeight: parent.height
+                    fieldHeight: parent.height
+                    usePopupTransparency: false
+                    backgroundColor: "transparent"
+                    normalBorderColor: "transparent"
+                    focusedBorderColor: "transparent"
+                    borderWidth: 0
+                    focusedBorderWidth: 0
+                    textColor: root.textPrimary
+                    placeholderColor: root.textTertiary
                     placeholderText: "New Reminder…"
-                    placeholderTextColor: root.textTertiary
                     font.family: card.tokens.fontText
-                    font.pixelSize: Math.max(11, Math.round(12.5 * root.s))
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.04)
 
                     onAccepted: {
                         if (text.trim() !== "") {
@@ -515,8 +521,8 @@ DesktopPluginComponent {
                         root.addingTask = false;
                     }
 
-                    onActiveFocusChanged: {
-                        if (!activeFocus && text.trim() === "")
+                    onFocusStateChanged: hasFocus => {
+                        if (!hasFocus && text.trim() === "")
                             root.addingTask = false;
                     }
                 }
@@ -525,28 +531,28 @@ DesktopPluginComponent {
                     anchors.left: newTaskInput.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    height: 1
+                    height: Math.max(1, Math.round(Theme.spacingXXS / 2))
                     color: root.accentColor
                     opacity: 0.45
                 }
             }
 
-            // Task list container
             Item {
                 anchors.top: addRow.visible ? addRow.bottom : headerRow.bottom
-                anchors.topMargin: Math.round(4 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingXS, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
 
-                Text {
+                StyledText {
                     visible: root.visibleTasks.length === 0 && !root.addingTask
                     anchors.centerIn: parent
                     text: "All Completed"
                     color: root.textSecondary
                     font.family: card.tokens.fontText
-                    font.weight: Font.Medium
-                    font.pixelSize: Math.max(11, Math.round(12.5 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.04)
+                    wrapMode: Text.NoWrap
                 }
 
                 ListView {
@@ -568,26 +574,25 @@ DesktopPluginComponent {
                         readonly property bool hovered: rowHover.hovered || checkMouse.containsMouse || delMouse.containsMouse
 
                         width: taskList.width
-                        height: Math.max(28, textCol.implicitHeight + Math.round(10 * root.s))
+                        height: Math.max(Theme.iconSize * 1.16, textCol.implicitHeight + card.tokens.space(Theme.spacingS * 1.25, root.s))
 
                         HoverHandler {
                             id: rowHover
                         }
 
-                        // Circular Apple Reminders checkbox
                         Item {
                             id: checkBtn
                             anchors.left: parent.left
                             anchors.top: parent.top
-                            anchors.topMargin: Math.round(5 * root.s)
-                            width: Math.max(16, Math.round(18 * root.s))
+                            anchors.topMargin: card.tokens.space(Theme.spacingXS * 1.25, root.s)
+                            width: Math.max(Theme.iconSizeSmall, Math.round(Theme.iconSizeSmall * 1.12 * root.s))
                             height: width
 
                             Rectangle {
                                 anchors.fill: parent
                                 radius: width / 2
                                 color: "transparent"
-                                border.width: 1.5
+                                border.width: Math.max(1.5, Math.round(Theme.spacingXXS * 0.75))
                                 border.color: taskRow.visuallyDone ? root.accentColor : root.ringMuted
                                 antialiasing: true
 
@@ -621,56 +626,55 @@ DesktopPluginComponent {
                             MouseArea {
                                 id: checkMouse
                                 anchors.fill: parent
-                                anchors.margins: -Math.round(4 * root.s)
+                                anchors.margins: -card.tokens.space(Theme.spacingXS, root.s)
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.toggleTask(taskRow.modelData)
                             }
                         }
 
-                        // Title + optional due/subtext
                         Column {
                             id: textCol
                             anchors.left: checkBtn.right
-                            anchors.leftMargin: Math.round(9 * root.s)
+                            anchors.leftMargin: card.tokens.space(Theme.spacingS * 1.12, root.s)
                             anchors.right: delBtn.left
-                            anchors.rightMargin: Math.round(4 * root.s)
+                            anchors.rightMargin: card.tokens.space(Theme.spacingXS, root.s)
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 1
 
-                            Text {
+                            StyledText {
                                 width: parent.width
                                 text: taskRow.modelData.title
                                 color: taskRow.visuallyDone ? root.textSecondary : root.textPrimary
                                 opacity: taskRow.visuallyDone ? 0.65 : 1.0
                                 font.family: card.tokens.fontText
-                                font.weight: Font.Normal
-                                font.pixelSize: Math.max(10.5, Math.round(12.2 * root.s))
+                                font.weight: Theme.fontWeight
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.02)
                                 font.strikeout: taskRow.visuallyDone
                                 elide: Text.ElideRight
                                 wrapMode: root.isWide ? Text.NoWrap : Text.WordWrap
                                 maximumLineCount: root.isWide ? 1 : 2
                             }
 
-                            Text {
+                            StyledText {
                                 visible: taskRow.dueLabel !== ""
                                 width: parent.width
                                 text: taskRow.dueLabel
                                 color: taskRow.overdue ? card.tokens.red : root.textSecondary
                                 font.family: card.tokens.fontText
-                                font.pixelSize: Math.max(8.5, Math.round(9.8 * root.s))
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.98)
                                 font.features: ({ "tnum": 1 })
+                                wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
                             }
                         }
 
-                        // Subtle hover delete button
                         Item {
                             id: delBtn
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(18, Math.round(20 * root.s))
+                            width: Math.max(Theme.iconSizeSmall * 1.12, Math.round(Theme.iconSizeMedium * root.s))
                             height: width
                             opacity: taskRow.hovered ? 1.0 : 0.0
 
@@ -681,7 +685,7 @@ DesktopPluginComponent {
                             DIcon {
                                 anchors.centerIn: parent
                                 name: "close"
-                                size: Math.max(12, Math.round(14 * root.s))
+                                size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 0.88)
                                 color: delMouse.containsMouse ? card.tokens.red : root.textTertiary
                             }
 
@@ -695,7 +699,6 @@ DesktopPluginComponent {
                             }
                         }
 
-                        // Indented hairline aligned under task text (not under circle)
                         Rectangle {
                             visible: taskRow.index < root.visibleTasks.length - 1
                             anchors.left: textCol.left
@@ -706,8 +709,8 @@ DesktopPluginComponent {
                         }
                     }
 
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
+                    DScrollbar {
+                        targetFlickable: taskList
                     }
                 }
             }

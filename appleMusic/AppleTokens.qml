@@ -1,71 +1,99 @@
 import QtQuick
+import qs.Common
 
 QtObject {
     id: root
 
-    // Dark palette
-    readonly property color darkCardBg: "#D91C1C1E"
-    readonly property color darkElevatedBg: "#E62C2C2E"
-    readonly property color darkCardBorder: "#26FFFFFF"
-    readonly property color darkInnerHairline: "#14FFFFFF"
-    readonly property color darkTextPrimary: "#FFFFFF"
-    readonly property color darkTextSecondary: "#99EBEBF5"
-    readonly property color darkTextTertiary: "#4DEBEBF5"
+    // Typography (strictly from DMS Theme)
+    readonly property string fontDisplay: Theme.fontFamily
+    readonly property string fontText: Theme.fontFamily
+    readonly property string fontRounded: Theme.fontFamily
 
-    // Light palette
-    readonly property color lightCardBg: "#EBF5F5F7"
-    readonly property color lightElevatedBg: "#FFFFFFFF"
-    readonly property color lightCardBorder: "#1F000000"
-    readonly property color lightInnerHairline: "#0F000000"
-    readonly property color lightTextPrimary: "#000000"
-    readonly property color lightTextSecondary: "#993C3C43"
-    readonly property color lightTextTertiary: "#4D3C3C43"
+    // Base widget reference metrics derived from Theme spacing & radius tokens
+    readonly property real baseSize: Theme.spacingXL * 7
+    readonly property real smallRadius: Theme.cornerRadiusXL
+    readonly property real mediumRadius: Theme.cornerRadiusXXL
 
-    // Apple system accents
-    readonly property color red: "#FF453A"
-    readonly property color orange: "#FF9F0A"
-    readonly property color yellow: "#FFD60A"
-    readonly property color green: "#30D158"
-    readonly property color blue: "#0A84FF"
-    readonly property color musicPink: "#FA243C"
+    // Semantic accents mapped directly from DMS Theme
+    readonly property color red: Theme.error
+    readonly property color orange: Theme.warning
+    readonly property color yellow: Qt.lighter(Theme.warning, 1.18)
+    readonly property color green: Theme.success
+    readonly property color blue: Theme.info
+    readonly property color purple: Theme.tertiary
+    readonly property color musicPink: Theme.tertiary
+    readonly property color primary: Theme.primary
+    readonly property color secondary: Theme.secondary
 
-    // Installed SF Pro font families with clean fallback when not installed (no Apple fonts bundled)
-    readonly property var _installedFonts: Qt.fontFamilies()
-    readonly property string _fallbackSans: _installedFonts.indexOf("Inter") !== -1 ? "Inter" : "sans-serif"
-    readonly property string fontDisplay: _installedFonts.indexOf("SF Pro Display") !== -1 ? "SF Pro Display" : _fallbackSans
-    readonly property string fontText: _installedFonts.indexOf("SF Pro Text") !== -1 ? "SF Pro Text" : _fallbackSans
-    readonly property string fontRounded: _installedFonts.indexOf("SF Pro Rounded") !== -1 ? "SF Pro Rounded" : _fallbackSans
-
-    // Base Apple widget geometry tokens
-    readonly property real baseSize: 170
-    readonly property real smallRadius: 24
-    readonly property real mediumRadius: 26
+    function isDarkMode(mode) {
+        if (mode === "light")
+            return false;
+        if (mode === "dark")
+            return true;
+        return !Theme.isLightMode;
+    }
 
     function cardBg(mode) {
-        return mode === "light" ? lightCardBg : darkCardBg;
+        if (isDarkMode(mode))
+            return Theme.withAlpha(Theme.isLightMode ? Theme.surfaceText : Theme.surfaceContainer, 0.85);
+        return Theme.withAlpha(Theme.isLightMode ? Theme.surfaceBright : Theme.surfaceText, 0.92);
     }
 
     function elevatedBg(mode) {
-        return mode === "light" ? lightElevatedBg : darkElevatedBg;
+        if (isDarkMode(mode))
+            return Theme.withAlpha(Theme.isLightMode ? Qt.lighter(Theme.surfaceText, 1.25) : Theme.surfaceContainerHigh, 0.90);
+        return Theme.withAlpha(Theme.isLightMode ? Theme.surfaceBright : Theme.surfaceText, 0.98);
     }
 
     function cardBorder(mode) {
-        return mode === "light" ? lightCardBorder : darkCardBorder;
+        return isDarkMode(mode)
+            ? Theme.withAlpha(Theme.isLightMode ? Theme.surfaceBright : Theme.surfaceText, 0.16)
+            : Theme.withAlpha(Theme.isLightMode ? Theme.surfaceText : Theme.background, 0.14);
     }
 
     function innerHairline(mode) {
-        return mode === "light" ? lightInnerHairline : darkInnerHairline;
+        return isDarkMode(mode)
+            ? Theme.withAlpha(Theme.isLightMode ? Theme.surfaceBright : Theme.surfaceText, 0.09)
+            : Theme.withAlpha(Theme.isLightMode ? Theme.surfaceText : Theme.background, 0.09);
     }
 
     function textPrimary(mode) {
-        return mode === "light" ? lightTextPrimary : darkTextPrimary;
+        if (isDarkMode(mode))
+            return Theme.isLightMode ? Theme.surfaceBright : Theme.surfaceText;
+        return Theme.isLightMode ? Theme.surfaceText : Theme.background;
     }
 
     function textSecondary(mode) {
-        return mode === "light" ? lightTextSecondary : darkTextSecondary;
+        return Theme.withAlpha(textPrimary(mode), 0.65);
     }
 
     function textTertiary(mode) {
-        return mode === "light" ? lightTextTertiary : darkTextTertiary;
+        return Theme.withAlpha(textPrimary(mode), 0.38);
+    }
+
+    function subtleFill(mode, alpha) {
+        return Theme.withAlpha(textPrimary(mode), alpha);
+    }
+
+    function overlayScrim(alpha) {
+        return Theme.withAlpha(Theme.isLightMode ? Theme.surfaceText : Theme.background, alpha);
+    }
+
+    function onOverlayText(alpha) {
+        const base = Theme.isLightMode ? Theme.surfaceBright : Theme.surfaceText;
+        return alpha !== undefined ? Theme.withAlpha(base, alpha) : base;
+    }
+
+    // Scaled metrics derived from Theme tokens
+    function fontPx(themeBase, scale, factor) {
+        return Math.max(Theme.fontSizeXSmall - Theme.spacingXXS, Math.round(themeBase * (factor ?? 1.0) * scale));
+    }
+
+    function space(themeSpacing, scale) {
+        return Math.round(themeSpacing * scale);
+    }
+
+    function iconPx(themeIcon, scale, factor) {
+        return Math.max(Theme.iconSizeSmall - Theme.spacingS, Math.round(themeIcon * (factor ?? 1.0) * scale));
     }
 }

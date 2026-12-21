@@ -8,10 +8,10 @@ import qs.Modules.Plugins
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 340
-    property real defaultHeight: 170
-    minWidth: 150
-    minHeight: 150
+    property real defaultWidth: Math.round(Theme.spacingXL * 14.2)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.1)
+    minWidth: Math.round(Theme.spacingXL * 6.2)
+    minHeight: Math.round(Theme.spacingXL * 6.2)
     property bool forceSquare: false
     property bool acceptsKeyboardFocus: false
 
@@ -26,11 +26,11 @@ DesktopPluginComponent {
     readonly property string effectiveLayout: {
         if (layoutMode !== "auto")
             return layoutMode;
-        if (width < 220 && height < 220 && filteredShortcuts.length === 1)
+        if (width < Theme.spacingXL * 9.2 && height < Theme.spacingXL * 9.2 && filteredShortcuts.length === 1)
             return "single";
-        if (width >= 260 && height >= 260)
+        if (width >= Theme.spacingXL * 10.8 && height >= Theme.spacingXL * 10.8)
             return "grid8";
-        if (width >= height * 1.45 && height < 260)
+        if (width >= height * 1.45 && height < Theme.spacingXL * 10.8)
             return "grid4";
         return "stack2";
     }
@@ -63,9 +63,10 @@ DesktopPluginComponent {
         ? Math.min(height / card.tokens.baseSize, width / (card.tokens.baseSize * 1.95))
         : Math.min(width, height) / card.tokens.baseSize
     readonly property real cardRad: Math.round((isWide ? card.tokens.mediumRadius : card.tokens.smallRadius) * s)
-    readonly property real innerPad: effectiveLayout === "single" ? 0 : Math.round(11 * s)
-    readonly property real tileGap: Math.round(9 * s)
+    readonly property real innerPad: effectiveLayout === "single" ? 0 : card.tokens.space(Theme.spacingM * 0.92, s)
+    readonly property real tileGap: card.tokens.space(Theme.spacingS * 1.12, s)
 
+    // 100% compositor-agnostic starter shortcuts using DMS built-in CLI/IPC
     readonly property var starterShortcuts: [
         {
             "id": "screenshot",
@@ -80,7 +81,7 @@ DesktopPluginComponent {
             "title": "Toggle Mute",
             "color": "pink",
             "icon": "volume_off",
-            "command": ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"],
+            "command": ["dms", "ipc", "call", "audio", "mute"],
             "detached": false
         },
         {
@@ -102,9 +103,10 @@ DesktopPluginComponent {
     ]
 
     property var allShortcuts: []
-    property var tileStates: ({})      // { [id]: "running" | "ok" | "err" }
-    property var stateDeadlines: ({})  // { [id]: epochMs }
+    property var tileStates: ({})
+    property var stateDeadlines: ({})
     property var _usedProcIds: ({})
+    property var _ensuredDirs: ({})
     property bool isSeeding: false
 
     readonly property var filteredShortcuts: {
@@ -116,40 +118,54 @@ DesktopPluginComponent {
 
     readonly property var visibleShortcuts: filteredShortcuts.slice(0, maxTiles)
 
-    function ensureParentDir(filePath) {
+    function ensureParentDirOnce(filePath) {
         const idx = (filePath || "").lastIndexOf("/");
-        if (idx > 0)
-            Quickshell.execDetached(["mkdir", "-p", filePath.substring(0, idx)]);
+        if (idx <= 0)
+            return;
+        const dir = filePath.substring(0, idx);
+        if (root._ensuredDirs[dir])
+            return;
+        root._ensuredDirs[dir] = true;
+        Quickshell.execDetached(["mkdir", "-p", dir]);
     }
 
+    // Tile gradients derived dynamically from DMS Theme semantic hues (zero hardcoded hex)
     function gradientForColor(nameOrHex) {
         const key = String(nameOrHex || "blue").trim().toLowerCase();
+        let base;
         switch (key) {
         case "blue":
-            return ["#1A8CFF", "#0066D6"];
+            base = Theme.info;
+            break;
         case "indigo":
-            return ["#6D6BF0", "#4946C8"];
+            base = Qt.darker(Theme.primary, 1.05);
+            break;
         case "purple":
-            return ["#C864FA", "#9E3FD1"];
+            base = Theme.tertiary;
+            break;
         case "pink":
-            return ["#FF456D", "#D9234B"];
+            base = Theme.error;
+            break;
         case "red":
-            return ["#FF5449", "#D93026"];
+            base = Qt.darker(Theme.error, 1.08);
+            break;
         case "orange":
-            return ["#FFA81A", "#DE8200"];
+            base = Theme.warning;
+            break;
         case "green":
-            return ["#38D962", "#22AD46"];
+            base = Theme.success;
+            break;
         case "teal":
-            return ["#4AD2EA", "#26A4BC"];
+            base = Theme.secondary;
+            break;
         case "slate":
-            return ["#6E6E73", "#48484A"];
+            base = Theme.outline;
+            break;
         default:
-            if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(key)) {
-                const c = Qt.color(key);
-                return [Qt.lighter(c, 1.12), Qt.darker(c, 1.14)];
-            }
-            return ["#1A8CFF", "#0066D6"];
+            base = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(key) ? Qt.color(key) : Theme.info;
+            break;
         }
+        return [Qt.lighter(base, 1.12), Qt.darker(base, 1.18)];
     }
 
     function setTileState(id, state, clearAfterMs) {
@@ -176,7 +192,6 @@ DesktopPluginComponent {
             const trimmed = cmd.trim();
             return trimmed.length > 0 ? ["sh", "-c", trimmed] : [];
         }
-        // Qt6 QML converts JS arrays inside `property var` objects into list wrappers where Array.isArray() is false
         if (typeof cmd === "object" && typeof cmd.length === "number") {
             const out = [];
             for (let i = 0; i < cmd.length; i++) {
@@ -206,11 +221,10 @@ DesktopPluginComponent {
         root._usedProcIds[procId] = true;
         setTileState(item.id, "running", 0);
         Proc.runCommand(procId, argv, (out, code, timedOut) => {
-            if (!timedOut && code === 0) {
+            if (!timedOut && code === 0)
                 root.setTileState(item.id, "ok", 900);
-            } else {
+            else
                 root.setTileState(item.id, "err", 900);
-            }
         }, 0, 15000, root);
     }
 
@@ -243,7 +257,7 @@ DesktopPluginComponent {
         if (root.isSeeding)
             return;
         root.isSeeding = true;
-        ensureParentDir(root.resolvedConfigPath);
+        ensureParentDirOnce(root.resolvedConfigPath);
         const content = JSON.stringify(root.starterShortcuts, null, 2);
         root.allShortcuts = root.starterShortcuts.slice();
         configFile.setText(content);
@@ -251,12 +265,12 @@ DesktopPluginComponent {
     }
 
     onResolvedConfigPathChanged: {
-        ensureParentDir(resolvedConfigPath);
+        ensureParentDirOnce(resolvedConfigPath);
         configFile.reload();
     }
 
     Component.onCompleted: {
-        ensureParentDir(resolvedConfigPath);
+        ensureParentDirOnce(resolvedConfigPath);
     }
 
     Component.onDestruction: {
@@ -277,9 +291,8 @@ DesktopPluginComponent {
             root.parseShortcuts(text());
         }
         onLoadFailed: err => {
-            if (err === FileViewError.FileNotFound) {
+            if (err === FileViewError.FileNotFound)
                 root.seedStarterFile();
-            }
         }
         onSaved: seedCooldownTimer.restart()
         onSaveFailed: root.isSeeding = false
@@ -329,35 +342,33 @@ DesktopPluginComponent {
         scaleFactor: root.s
         cardRadius: root.cardRad
 
-        // Empty state
         Column {
             visible: root.visibleShortcuts.length === 0
             anchors.centerIn: parent
-            width: parent.width - Math.round(28 * root.s)
-            spacing: Math.round(6 * root.s)
+            width: parent.width - card.tokens.space(Theme.spacingXL * 1.15, root.s)
+            spacing: card.tokens.space(Theme.spacingS * 0.75, root.s)
 
             DIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 name: "bolt"
-                size: Math.max(26, Math.round(36 * root.s))
+                size: card.tokens.iconPx(Theme.iconSizeLarge, root.s, 1.12)
                 color: card.tokens.textTertiary(root.appearance)
             }
 
-            Text {
+            StyledText {
                 width: parent.width
                 text: root.groupFilter !== ""
                     ? ("No shortcuts in \"" + root.groupFilter + "\"")
                     : "No shortcuts configured"
                 color: card.tokens.textSecondary(root.appearance)
                 font.family: card.tokens.fontText
-                font.weight: Font.Medium
-                font.pixelSize: Math.max(9.5, Math.round(11 * root.s))
+                font.weight: Theme.fontWeightMedium
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.1)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
             }
         }
 
-        // Responsive Shortcuts tile grid
         Grid {
             id: tileGrid
             visible: root.visibleShortcuts.length > 0
@@ -379,8 +390,8 @@ DesktopPluginComponent {
                     readonly property var colors: root.gradientForColor(modelData.color)
                     readonly property string state: root.tileStates[modelData.id] || ""
                     readonly property bool isSingle: root.effectiveLayout === "single"
-                    readonly property real tileRadius: isSingle ? root.cardRad : Math.max(10, Math.round(14 * root.s))
-                    readonly property bool isCompact: height < 58 || width < 100
+                    readonly property real tileRadius: isSingle ? root.cardRad : Math.max(Theme.cornerRadiusS, Math.round(Theme.cornerRadiusL * root.s))
+                    readonly property bool isCompact: height < Theme.spacingXL * 2.4 || width < Theme.spacingXL * 4.2
 
                     width: tileGrid.tileW
                     height: tileGrid.tileH
@@ -397,8 +408,8 @@ DesktopPluginComponent {
                         anchors.fill: parent
                         radius: tile.tileRadius
                         antialiasing: true
-                        border.width: tile.isSingle ? 0 : 1
-                        border.color: "#29FFFFFF"
+                        border.width: tile.isSingle ? 0 : Math.max(1, Math.round(Theme.spacingXXS / 2))
+                        border.color: card.tokens.onOverlayText(0.16)
                         gradient: Gradient {
                             orientation: Gradient.Vertical
                             GradientStop { position: 0.0; color: tile.colors[0] }
@@ -406,11 +417,10 @@ DesktopPluginComponent {
                         }
                     }
 
-                    // Subtle hover sheen
                     Rectangle {
                         anchors.fill: parent
                         radius: tile.tileRadius
-                        color: "#14FFFFFF"
+                        color: card.tokens.onOverlayText(0.08)
                         opacity: tileMouse.containsMouse ? 1.0 : 0.0
                         antialiasing: true
 
@@ -419,41 +429,37 @@ DesktopPluginComponent {
                         }
                     }
 
-                    // Top-left Material icon
                     DIcon {
                         anchors.left: parent.left
                         anchors.top: parent.top
-                        anchors.leftMargin: Math.round((tile.isSingle ? 16 : 11) * root.s)
-                        anchors.topMargin: Math.round((tile.isSingle ? 16 : 9) * root.s)
+                        anchors.leftMargin: card.tokens.space(tile.isSingle ? Theme.spacingL : Theme.spacingM * 0.92, root.s)
+                        anchors.topMargin: card.tokens.space(tile.isSingle ? Theme.spacingL : Theme.spacingS * 1.12, root.s)
                         name: tile.modelData.icon || "bolt"
                         size: tile.isSingle
-                            ? Math.max(28, Math.round(36 * root.s))
-                            : (tile.isCompact ? Math.max(14, Math.round(17 * root.s)) : Math.max(16, Math.round(21 * root.s)))
+                            ? card.tokens.iconPx(Theme.iconSizeLarge, root.s, 1.12)
+                            : (tile.isCompact ? card.tokens.iconPx(Theme.iconSizeSmall, root.s, 1.06) : card.tokens.iconPx(Theme.iconSizeMedium, root.s, 1.05))
                         filled: true
-                        color: "#FFFFFF"
+                        color: card.tokens.onOverlayText(1.0)
                     }
 
-                    // Top-right status badge (running / ok / err)
                     Item {
                         visible: tile.state !== ""
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.rightMargin: Math.round((tile.isSingle ? 14 : 9) * root.s)
-                        anchors.topMargin: Math.round((tile.isSingle ? 14 : 8) * root.s)
-                        width: Math.max(16, Math.round(18 * root.s))
+                        anchors.rightMargin: card.tokens.space(tile.isSingle ? Theme.spacingM * 1.15 : Theme.spacingS * 1.12, root.s)
+                        anchors.topMargin: card.tokens.space(tile.isSingle ? Theme.spacingM * 1.15 : Theme.spacingS, root.s)
+                        width: Math.max(Theme.iconSizeSmall, Math.round(Theme.iconSizeMedium * 0.9 * root.s))
                         height: width
 
-                        // Running pulse ring
                         Rectangle {
-                            id: runPulse
                             visible: tile.state === "running"
                             anchors.centerIn: parent
                             width: Math.round(parent.width * 0.72)
                             height: width
                             radius: width / 2
                             color: "transparent"
-                            border.width: 2
-                            border.color: "#E6FFFFFF"
+                            border.width: Math.max(1.5, Theme.spacingXXS)
+                            border.color: card.tokens.onOverlayText(0.90)
                             antialiasing: true
 
                             SequentialAnimation on opacity {
@@ -464,39 +470,37 @@ DesktopPluginComponent {
                             }
                         }
 
-                        // Success / Error badge
                         Rectangle {
                             visible: tile.state === "ok" || tile.state === "err"
                             anchors.fill: parent
                             radius: width / 2
-                            color: tile.state === "err" ? "#D9FF453A" : "#40000000"
+                            color: tile.state === "err" ? Theme.withAlpha(card.tokens.red, 0.85) : card.tokens.overlayScrim(0.28)
                             antialiasing: true
 
                             DIcon {
                                 anchors.centerIn: parent
                                 name: tile.state === "err" ? "priority_high" : "check"
-                                size: Math.max(11, Math.round(13 * root.s))
+                                size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 0.8)
                                 filled: true
-                                color: "#FFFFFF"
+                                color: card.tokens.onOverlayText(1.0)
                             }
                         }
                     }
 
-                    // Bottom-left bold title (max 2 lines)
-                    Text {
+                    StyledText {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.leftMargin: Math.round((tile.isSingle ? 16 : 11) * root.s)
-                        anchors.rightMargin: Math.round((tile.isSingle ? 16 : 11) * root.s)
-                        anchors.bottomMargin: Math.round((tile.isSingle ? 14 : 9) * root.s)
+                        anchors.leftMargin: card.tokens.space(tile.isSingle ? Theme.spacingL : Theme.spacingM * 0.92, root.s)
+                        anchors.rightMargin: card.tokens.space(tile.isSingle ? Theme.spacingL : Theme.spacingM * 0.92, root.s)
+                        anchors.bottomMargin: card.tokens.space(tile.isSingle ? Theme.spacingM * 1.15 : Theme.spacingS * 1.12, root.s)
                         text: tile.modelData.title
-                        color: "#FFFFFF"
+                        color: card.tokens.onOverlayText(1.0)
                         font.family: card.tokens.fontDisplay
-                        font.weight: Font.Bold
+                        font.weight: Theme.fontWeightBold
                         font.pixelSize: tile.isSingle
-                            ? Math.max(14, Math.round(17 * root.s))
-                            : (tile.isCompact ? Math.max(10, Math.round(11.5 * root.s)) : Math.max(11, Math.round(12.8 * root.s)))
+                            ? card.tokens.fontPx(Theme.fontSizeLarge, root.s, 1.06)
+                            : (tile.isCompact ? card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.96) : card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.06))
                         wrapMode: Text.WordWrap
                         maximumLineCount: 2
                         elide: Text.ElideRight

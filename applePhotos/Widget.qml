@@ -1,4 +1,5 @@
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import qs.Common
 import qs.DCommon.Widgets
@@ -7,10 +8,10 @@ import qs.Modules.Plugins
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 180
-    property real defaultHeight: 180
-    minWidth: 140
-    minHeight: 140
+    property real defaultWidth: Math.round(Theme.spacingXL * 7.5)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.5)
+    minWidth: Math.round(Theme.spacingXL * 5.8)
+    minHeight: Math.round(Theme.spacingXL * 5.8)
     property bool forceSquare: false
     property bool acceptsKeyboardFocus: false
 
@@ -33,8 +34,6 @@ DesktopPluginComponent {
         ? Math.min(height / card.tokens.baseSize, width / (card.tokens.baseSize * 1.9))
         : Math.min(width, height) / card.tokens.baseSize
     readonly property real cardRad: Math.round((isWide ? card.tokens.mediumRadius : card.tokens.smallRadius) * s)
-
-    readonly property string _scanProcId: "applePhotos-scan-" + (root.instanceId || "default")
 
     property var photoList: []
     property int currentIndex: 0
@@ -103,7 +102,6 @@ DesktopPluginComponent {
             return;
         }
 
-        // Load next photo into the hidden buffer so crossfade runs only when Ready
         if (showBufferA) {
             if (urlB === fileUrl) {
                 showBufferA = false;
@@ -132,48 +130,30 @@ DesktopPluginComponent {
             rotationTimer.restart();
     }
 
-    function scanFolder() {
+    function syncFromFolderModel() {
         if (mode !== "folder")
             return;
-        Proc.runCommand(
-            root._scanProcId,
-            [
-                "find", root.resolvedFolderPath,
-                "-maxdepth", "2",
-                "-type", "f",
-                "(",
-                "-iname", "*.jpg",
-                "-o", "-iname", "*.jpeg",
-                "-o", "-iname", "*.png",
-                "-o", "-iname", "*.webp",
-                "-o", "-iname", "*.avif",
-                ")"
-            ],
-            (out, code) => {
-                if (code !== 0 || !out) {
-                    root.photoList = [];
-                    root.showPath("");
-                    return;
-                }
-                const files = out
-                    .split(/\r?\n/)
-                    .map(l => l.trim())
-                    .filter(l => l.length > 0);
-                if (files.length === 0) {
-                    root.photoList = [];
-                    root.showPath("");
-                    return;
-                }
-                files.sort();
-                const ordered = root.shuffle ? root.shuffleArray(files) : files;
-                root.photoList = ordered;
-                root.currentIndex = 0;
-                root.showPath(ordered[0]);
-            },
-            50,
-            8000,
-            root
-        );
+        const files = [];
+        for (let i = 0; i < photosFolderModel.count; i++) {
+            const p = photosFolderModel.get(i, "filePath");
+            if (p)
+                files.push(String(p));
+        }
+        if (files.length === 0) {
+            root.photoList = [];
+            root.showPath("");
+            return;
+        }
+        files.sort();
+        const ordered = root.shuffle ? root.shuffleArray(files) : files;
+        root.photoList = ordered;
+        const existingIdx = ordered.indexOf(root.currentPath);
+        if (existingIdx >= 0) {
+            root.currentIndex = existingIdx;
+        } else {
+            root.currentIndex = 0;
+            root.showPath(ordered[0]);
+        }
     }
 
     function reloadSource() {
@@ -182,21 +162,17 @@ DesktopPluginComponent {
             currentIndex = 0;
             showPath(resolvedImagePath);
         } else {
-            scanFolder();
+            syncFromFolderModel();
         }
     }
 
     function openCurrentPhoto() {
         if (!currentPath)
             return;
-        Quickshell.execDetached(["xdg-open", currentPath]);
+        Qt.openUrlExternally(Paths.toFileUrl(currentPath));
     }
 
     onModeChanged: reloadSource()
-    onResolvedFolderPathChanged: {
-        if (mode === "folder")
-            scanFolder();
-    }
     onResolvedImagePathChanged: {
         if (mode === "single")
             reloadSource();
@@ -218,7 +194,28 @@ DesktopPluginComponent {
     }
 
     Component.onCompleted: reloadSource()
-    Component.onDestruction: Proc.release(root._scanProcId)
+
+    // Native QML image folder watcher (zero find / Proc.runCommand spawns)
+    FolderListModel {
+        id: photosFolderModel
+        folder: root.mode === "folder" ? Paths.toFileUrl(root.resolvedFolderPath) : ""
+        nameFilters: [
+            "*.jpg", "*.jpeg", "*.png", "*.webp", "*.avif",
+            "*.JPG", "*.JPEG", "*.PNG", "*.WEBP", "*.AVIF"
+        ]
+        showDirs: false
+        showFiles: true
+        showDotAndDotDot: false
+        sortField: FolderListModel.Name
+        onStatusChanged: {
+            if (status === FolderListModel.Ready)
+                root.syncFromFolderModel();
+        }
+        onCountChanged: {
+            if (status === FolderListModel.Ready)
+                root.syncFromFolderModel();
+        }
+    }
 
     Timer {
         id: rotationTimer
@@ -228,6 +225,45 @@ DesktopPluginComponent {
         onTriggered: root.stepPhoto(1)
     }
 
+    component NavChevron: Item {
+        id: nav
+        property string iconName: ""
+        property bool shown: false
+        signal clicked()
+
+        width: Math.max(Theme.iconSizeMedium, Math.round(Theme.iconSize * 1.08 * root.s))
+        height: width
+        opacity: (shown || navMouse.containsMouse) ? 1.0 : 0.0
+
+        Behavior on opacity {
+            NumberAnimation { duration: 150 }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: navMouse.containsMouse ? card.tokens.overlayScrim(0.60) : card.tokens.overlayScrim(0.40)
+            border.width: Math.max(1, Math.round(Theme.spacingXXS / 2))
+            border.color: card.tokens.onOverlayText(0.16)
+            antialiasing: true
+        }
+
+        DIcon {
+            anchors.centerIn: parent
+            name: nav.iconName
+            size: card.tokens.iconPx(Theme.iconSizeSmall, root.s, 1.06)
+            color: card.tokens.onOverlayText(1.0)
+        }
+
+        MouseArea {
+            id: navMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: nav.clicked()
+        }
+    }
+
     AppleCard {
         id: card
         anchors.fill: parent
@@ -235,7 +271,6 @@ DesktopPluginComponent {
         scaleFactor: root.s
         cardRadius: root.cardRad
 
-        // Dual-buffer Image crossfade
         Image {
             id: imgA
             anchors.fill: parent
@@ -296,35 +331,33 @@ DesktopPluginComponent {
             }
         }
 
-        // Empty state
         Column {
             visible: !root.hasPhoto
             anchors.centerIn: parent
-            width: parent.width - Math.round(28 * root.s)
-            spacing: Math.round(6 * root.s)
+            width: parent.width - card.tokens.space(Theme.spacingXL * 1.15, root.s)
+            spacing: card.tokens.space(Theme.spacingS * 0.75, root.s)
 
             DIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 name: "photo_library"
-                size: Math.max(26, Math.round(36 * root.s))
+                size: card.tokens.iconPx(Theme.iconSizeLarge, root.s, 1.12)
                 color: card.tokens.textTertiary(root.appearance)
             }
 
-            Text {
+            StyledText {
                 width: parent.width
                 text: root.mode === "single"
                     ? "Set a photo path in Settings"
                     : "Select a folder in Settings"
                 color: card.tokens.textSecondary(root.appearance)
                 font.family: card.tokens.fontText
-                font.weight: Font.Medium
-                font.pixelSize: Math.max(9.5, Math.round(11 * root.s))
+                font.weight: Theme.fontWeightMedium
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.1)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
             }
         }
 
-        // Featured Photos bottom gradient scrim
         Rectangle {
             visible: root.hasPhoto && root.showCaption
             anchors.left: parent.left
@@ -333,45 +366,45 @@ DesktopPluginComponent {
             height: Math.round(parent.height * 0.38)
             gradient: Gradient {
                 orientation: Gradient.Vertical
-                GradientStop { position: 0.0; color: "#00000000" }
-                GradientStop { position: 1.0; color: "#A6000000" }
+                GradientStop { position: 0.0; color: card.tokens.overlayScrim(0.0) }
+                GradientStop { position: 1.0; color: card.tokens.overlayScrim(0.65) }
             }
         }
 
-        // Bottom-left caption
         Column {
             visible: root.hasPhoto && root.showCaption
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: Math.round(12 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingM, root.s)
             spacing: 1
 
-            Text {
+            StyledText {
                 width: parent.width
                 text: root.captionTitle
-                color: "#FFFFFF"
+                color: card.tokens.onOverlayText(1.0)
                 font.family: card.tokens.fontDisplay
-                font.weight: Font.Bold
-                font.pixelSize: Math.max(11, Math.round(13.5 * root.s))
+                font.weight: Theme.fontWeightBold
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.12)
+                wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
 
-            Text {
+            StyledText {
                 visible: root.captionSubtitle !== ""
                 width: parent.width
                 text: root.captionSubtitle
-                color: "#C7FFFFFF"
+                color: card.tokens.onOverlayText(0.78)
                 font.family: card.tokens.fontText
-                font.pixelSize: Math.max(8.5, Math.round(10 * root.s))
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.0)
                 font.features: ({ "tnum": 1 })
+                wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
         }
 
-        // Double-click to open current photo externally + hover tracking
         MouseArea {
             id: surfaceMouse
             anchors.fill: parent
@@ -379,49 +412,11 @@ DesktopPluginComponent {
             onDoubleClicked: root.openCurrentPhoto()
         }
 
-        // Hover prev/next controls (folder mode with >1 photo)
-        component NavChevron: Item {
-            id: nav
-            property string iconName: ""
-            signal clicked()
-
-            width: Math.max(22, Math.round(26 * root.s))
-            height: width
-            opacity: (surfaceMouse.containsMouse || navMouse.containsMouse) ? 1.0 : 0.0
-
-            Behavior on opacity {
-                NumberAnimation { duration: 150 }
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: width / 2
-                color: navMouse.containsMouse ? "#99000000" : "#66000000"
-                border.width: 1
-                border.color: "#26FFFFFF"
-                antialiasing: true
-            }
-
-            DIcon {
-                anchors.centerIn: parent
-                name: nav.iconName
-                size: Math.max(14, Math.round(17 * root.s))
-                color: "#FFFFFF"
-            }
-
-            MouseArea {
-                id: navMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: nav.clicked()
-            }
-        }
-
         NavChevron {
             visible: root.mode === "folder" && root.photoList.length > 1
+            shown: surfaceMouse.containsMouse
             anchors.left: parent.left
-            anchors.leftMargin: Math.round(8 * root.s)
+            anchors.leftMargin: card.tokens.space(Theme.spacingS, root.s)
             anchors.verticalCenter: parent.verticalCenter
             iconName: "chevron_left"
             onClicked: root.stepPhoto(-1)
@@ -429,8 +424,9 @@ DesktopPluginComponent {
 
         NavChevron {
             visible: root.mode === "folder" && root.photoList.length > 1
+            shown: surfaceMouse.containsMouse
             anchors.right: parent.right
-            anchors.rightMargin: Math.round(8 * root.s)
+            anchors.rightMargin: card.tokens.space(Theme.spacingS, root.s)
             anchors.verticalCenter: parent.verticalCenter
             iconName: "chevron_right"
             onClicked: root.stepPhoto(1)

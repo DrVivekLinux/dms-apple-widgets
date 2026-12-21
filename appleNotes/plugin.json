@@ -1,13 +1,11 @@
 {
     "id": "appleNotes",
     "name": "Apple Notes",
-    "description": "macOS-style Notes widget with live Markdown editing and folder browser",
+    "description": "Plain-text .md and .txt notes widget with single-note and folder browser modes",
     "version": "1.0.0",
     "author": "DrVivekLinux",
     "type": "desktop",
-    "capabilities": [
-        "desktop-widget"
-    ],
+    "capabilities": ["desktop-widget"],
     "component": "./Widget.qml",
     "settings": "./Settings.qml",
     "icon": "sticky_note_2",

@@ -1,15 +1,17 @@
 import QtQuick
 import Quickshell
+import qs.Common
 import qs.Services
+import qs.DCommon.Widgets
 import qs.Modules.Plugins
 
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 180
-    property real defaultHeight: 180
-    minWidth: 120
-    minHeight: 120
+    property real defaultWidth: Math.round(Theme.spacingXL * 7.5)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.5)
+    minWidth: Theme.spacingXL * 5
+    minHeight: Theme.spacingXL * 5
     property bool forceSquare: true
     property bool acceptsKeyboardFocus: false
 
@@ -18,15 +20,18 @@ DesktopPluginComponent {
     readonly property string dialLabel: (root.pluginData.dialLabel ?? "").trim()
     readonly property string cardThemeMode: appearance === "light" ? "light" : "dark"
     readonly property bool darkDial: appearance === "dark"
+    readonly property string dialMode: darkDial ? "dark" : "light"
 
     readonly property real s: Math.min(width, height) / card.tokens.baseSize
-    readonly property color dialBg: darkDial ? "#000000" : "#FFFFFF"
-    readonly property color dialBorder: darkDial ? "#14FFFFFF" : "#12000000"
-    readonly property color numeralColor: darkDial ? "#FFFFFF" : "#1C1C1E"
-    readonly property color hourTickColor: darkDial ? "#D9FFFFFF" : "#BF1C1C1E"
-    readonly property color minuteTickColor: darkDial ? "#52FFFFFF" : "#403C3C43"
-    readonly property color handColor: darkDial ? "#FFFFFF" : "#1C1C1E"
-    readonly property color labelColor: darkDial ? card.tokens.darkTextSecondary : card.tokens.lightTextSecondary
+    readonly property color dialBg: darkDial
+        ? card.tokens.overlayScrim(1.0)
+        : card.tokens.onOverlayText(1.0)
+    readonly property color dialBorder: card.tokens.innerHairline(dialMode)
+    readonly property color numeralColor: card.tokens.textPrimary(dialMode)
+    readonly property color hourTickColor: Theme.withAlpha(numeralColor, 0.85)
+    readonly property color minuteTickColor: Theme.withAlpha(numeralColor, 0.30)
+    readonly property color handColor: numeralColor
+    readonly property color labelColor: card.tokens.textSecondary(dialMode)
     readonly property color secondHandColor: card.tokens.orange
 
     property date currentTime: clock.date ?? new Date()
@@ -70,7 +75,7 @@ DesktopPluginComponent {
                 anchors.fill: parent
                 radius: width / 2
                 color: root.dialBg
-                border.width: 1
+                border.width: Math.max(1, Math.round(Theme.spacingXXS / 2))
                 border.color: root.dialBorder
                 antialiasing: true
             }
@@ -83,9 +88,9 @@ DesktopPluginComponent {
                     id: tickSlot
                     required property int index
                     readonly property bool isHour: index % 5 === 0
-                    readonly property real tickW: isHour ? Math.max(1.5, 2.0 * root.s) : Math.max(0.8, 1.0 * root.s)
-                    readonly property real tickH: isHour ? Math.max(5.5, 7.2 * root.s) : Math.max(3.0, 4.0 * root.s)
-                    readonly property real inset: Math.max(3.5, 5.2 * root.s)
+                    readonly property real tickW: isHour ? Math.max(1.5, Theme.spacingXXS * root.s) : Math.max(0.8, (Theme.spacingXXS * 0.5) * root.s)
+                    readonly property real tickH: isHour ? Math.max(Theme.spacingXS, (Theme.spacingS * 0.9) * root.s) : Math.max(Theme.spacingXXS * 1.4, Theme.spacingXS * root.s)
+                    readonly property real inset: Math.max(Theme.spacingXS, (Theme.spacingXS * 1.3) * root.s)
 
                     width: dialFace.width
                     height: dialFace.height
@@ -107,34 +112,35 @@ DesktopPluginComponent {
                 }
             }
 
-            // 12 numerals in SF Pro Rounded Bold
+            // 12 numerals
             Repeater {
                 model: 12
 
-                Text {
+                StyledText {
                     id: numeral
                     required property int index
                     readonly property int value: index === 0 ? 12 : index
                     readonly property real rad: (index * 30) * Math.PI / 180
-                    readonly property real numeralRadius: dialFace.r - Math.max(17, 23.5 * root.s)
-                    readonly property real boxSize: Math.max(16, 22 * root.s)
+                    readonly property real numeralRadius: dialFace.r - Math.max(Theme.spacingL, Theme.spacingXL * root.s)
+                    readonly property real boxSize: Math.max(Theme.iconSizeSmall, Theme.iconSize * 0.92 * root.s)
 
                     x: dialFace.r + numeralRadius * Math.sin(rad) - width / 2
-                    y: dialFace.r - numeralRadius * Math.cos(rad) - height / 2 - (0.3 * root.s)
+                    y: dialFace.r - numeralRadius * Math.cos(rad) - height / 2
                     width: boxSize
                     height: boxSize
                     text: value.toString()
                     color: root.numeralColor
                     font.family: card.tokens.fontRounded
-                    font.weight: Font.Bold
-                    font.pixelSize: Math.max(10, Math.round(14.5 * root.s))
+                    font.weight: Theme.fontWeightBold
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeMedium, root.s, 1.0)
+                    wrapMode: Text.NoWrap
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
             }
 
-            // Optional macOS City Clock label in upper dial half below 12
-            Text {
+            // Optional city label in upper dial half below 12
+            StyledText {
                 visible: root.dialLabel !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round(dialFace.height * 0.285)
@@ -142,9 +148,10 @@ DesktopPluginComponent {
                 text: root.dialLabel.toUpperCase()
                 color: root.labelColor
                 font.family: card.tokens.fontText
-                font.weight: Font.DemiBold
-                font.pixelSize: Math.max(7, Math.round(9 * root.s))
-                font.letterSpacing: Math.max(0.4, 0.8 * root.s)
+                font.weight: Theme.fontWeightMedium
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.9)
+                font.letterSpacing: Math.max(0.3, Theme.spacingXXS * 0.4 * root.s)
+                wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -153,8 +160,8 @@ DesktopPluginComponent {
             Item {
                 id: hourHand
                 readonly property real angleDeg: (dialFace.hours % 12) * 30 + dialFace.minutes * 0.5 + dialFace.seconds / 120
-                readonly property real stemW: Math.max(1.8, 2.5 * root.s)
-                readonly property real pillW: Math.max(4.4, 6.2 * root.s)
+                readonly property real stemW: Math.max(1.8, (Theme.spacingXXS * 1.25) * root.s)
+                readonly property real pillW: Math.max(Theme.spacingXS, (Theme.spacingS * 0.78) * root.s)
                 readonly property real totalLen: dialFace.r * 0.56
                 readonly property real stemLen: dialFace.r * 0.16
 
@@ -191,8 +198,8 @@ DesktopPluginComponent {
             Item {
                 id: minuteHand
                 readonly property real angleDeg: dialFace.minutes * 6 + dialFace.seconds * 0.1
-                readonly property real stemW: Math.max(1.8, 2.5 * root.s)
-                readonly property real pillW: Math.max(4.0, 5.6 * root.s)
+                readonly property real stemW: Math.max(1.8, (Theme.spacingXXS * 1.25) * root.s)
+                readonly property real pillW: Math.max(Theme.spacingXS, (Theme.spacingS * 0.7) * root.s)
                 readonly property real totalLen: dialFace.r * 0.83
                 readonly property real stemLen: dialFace.r * 0.16
 
@@ -228,18 +235,18 @@ DesktopPluginComponent {
             // Center pivot cap matching hour/minute hands
             Rectangle {
                 anchors.centerIn: parent
-                width: Math.max(6.5, 9.2 * root.s)
+                width: Math.max(Theme.spacingS * 0.8, (Theme.spacingS * 1.15) * root.s)
                 height: width
                 radius: width / 2
                 color: root.handColor
                 antialiasing: true
             }
 
-            // Second hand: thin orange needle + short counterweight tail
+            // Second hand: thin accent needle + short counterweight tail
             Item {
                 id: secondHand
                 visible: root.showSeconds
-                readonly property real needleW: Math.max(1.1, 1.5 * root.s)
+                readonly property real needleW: Math.max(1.1, (Theme.spacingXXS * 0.75) * root.s)
                 readonly property real forwardLen: dialFace.r * 0.88
                 readonly property real tailLen: dialFace.r * 0.17
 
@@ -262,11 +269,11 @@ DesktopPluginComponent {
                 }
             }
 
-            // Orange center cap ring with pinhole dot
+            // Accent center cap ring with pinhole dot
             Rectangle {
                 visible: root.showSeconds
                 anchors.centerIn: parent
-                width: Math.max(4.5, 6.2 * root.s)
+                width: Math.max(Theme.spacingXS * 1.1, (Theme.spacingS * 0.78) * root.s)
                 height: width
                 radius: width / 2
                 color: root.secondHandColor
@@ -274,7 +281,7 @@ DesktopPluginComponent {
 
                 Rectangle {
                     anchors.centerIn: parent
-                    width: Math.max(2.0, 2.7 * root.s)
+                    width: Math.max(Theme.spacingXXS, (Theme.spacingXS * 0.68) * root.s)
                     height: width
                     radius: width / 2
                     color: root.dialBg

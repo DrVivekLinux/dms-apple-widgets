@@ -4,15 +4,16 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.Common
 import qs.Services
+import qs.DCommon.Widgets
 import qs.Modules.Plugins
 
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 340
-    property real defaultHeight: 170
-    minWidth: 160
-    minHeight: 160
+    property real defaultWidth: Math.round(Theme.spacingXL * 14.2)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.1)
+    minWidth: Math.round(Theme.spacingXL * 6.7)
+    minHeight: Math.round(Theme.spacingXL * 6.7)
     property bool forceSquare: false
     property bool acceptsKeyboardFocus: false
 
@@ -21,21 +22,20 @@ DesktopPluginComponent {
     readonly property bool ignoreEmptyFocus: root.pluginData.ignoreEmptyFocus ?? true
     readonly property bool showAvgLine: root.pluginData.showAvgLine ?? true
     readonly property int resetToken: root.pluginData.resetToken ?? 0
-    readonly property bool isDark: appearance !== "light"
 
     readonly property string effectiveLayout: {
         if (layoutMode !== "auto")
             return layoutMode;
-        if (width >= 260 && height >= 260)
+        if (width >= Theme.spacingXL * 10.8 && height >= Theme.spacingXL * 10.8)
             return "large";
-        if (width >= height * 1.45 && height < 260)
+        if (width >= height * 1.45 && height < Theme.spacingXL * 10.8)
             return "medium";
         return "small";
     }
 
     readonly property bool isWide: width >= height * 1.45
     readonly property real s: effectiveLayout === "large"
-        ? Math.min(width / 320, height / 310)
+        ? Math.min(width / (Theme.spacingXL * 13.3), height / (Theme.spacingXL * 12.9))
         : (isWide
             ? Math.min(height / card.tokens.baseSize, width / (card.tokens.baseSize * 1.95))
             : Math.min(width, height) / card.tokens.baseSize)
@@ -44,20 +44,20 @@ DesktopPluginComponent {
     readonly property color textPrimary: card.tokens.textPrimary(appearance)
     readonly property color textSecondary: card.tokens.textSecondary(appearance)
     readonly property color textTertiary: card.tokens.textTertiary(appearance)
-    readonly property color guideColor: isDark ? "#1CFFFFFF" : "#14000000"
-    readonly property color barTrack: isDark ? "#1FFFFFFF" : "#12000000"
-    readonly property color hairline: isDark ? "#14FFFFFF" : "#14000000"
+    readonly property color guideColor: card.tokens.subtleFill(appearance, 0.11)
+    readonly property color barTrack: card.tokens.subtleFill(appearance, 0.12)
+    readonly property color hairline: card.tokens.innerHairline(appearance)
 
     readonly property string stateDir: Paths.strip(Paths.home) + "/.local/state/dms"
     readonly property string stateFilePath: stateDir + "/apple-screentime.json"
 
     readonly property var categoryOrder: ["productivity", "reading", "social", "entertainment", "other"]
     readonly property var categoryMeta: ({
-        "productivity": { label: "Productivity", color: "#0A84FF" },
-        "reading": { label: "Reading", color: "#5AC8FA" },
-        "social": { label: "Social", color: "#FF9F0A" },
-        "entertainment": { label: "Entertainment", color: "#FF375F" },
-        "other": { label: "Other", color: "#8E8E93" }
+        "productivity": { label: "Productivity", color: Theme.info },
+        "reading": { label: "Reading", color: Theme.secondary },
+        "social": { label: "Social", color: Theme.warning },
+        "entertainment": { label: "Entertainment", color: Theme.tertiary },
+        "other": { label: "Other", color: Theme.outline }
     })
 
     // Compositor-agnostic focused window detection (Wayland ToplevelManager primary, Niri fallback)
@@ -81,13 +81,14 @@ DesktopPluginComponent {
     readonly property bool sessionAway: SessionService.locked || SessionService.sleepRequested || SessionService.idleHint
     readonly property bool trackingActive: !sessionAway && (activeAppId !== "" || !ignoreEmptyFocus)
 
-    property var history: ({}) // { "YYYY-MM-DD": { total, hours: [24 maps], apps: { appId: sec } } }
+    property var history: ({})
     property int dataRev: 0
     property bool statsLoaded: false
     property bool statsDirty: false
     property double lastTickMs: Date.now()
     property string lastTickDate: dateKeyFor(new Date())
     property int _lastSeenResetToken: -1
+    property bool _stateDirEnsured: false
 
     readonly property string todayKey: {
         void dataRev;
@@ -128,7 +129,7 @@ DesktopPluginComponent {
     readonly property var hourlyBars: {
         void dataRev;
         const hrs = todayBucket.hours || [];
-        let maxHour = 60; // minimum 1m ceiling so early-day bars look clean
+        let maxHour = 60;
         const out = [];
         for (let h = 0; h < 24; h++) {
             const bucket = hrs[h] || {};
@@ -146,7 +147,6 @@ DesktopPluginComponent {
                 maxHour = total;
             out.push({ hour: h, total: total, segments: segs });
         }
-        // Account for hourly average reference line so it stays inside chart bounds
         const hourlyAvg = dailyAvgSec > 0 ? Math.min(3600, dailyAvgSec / 12) : 0;
         if (showAvgLine && hourlyAvg > maxHour)
             maxHour = hourlyAvg * 1.1;
@@ -278,7 +278,6 @@ DesktopPluginComponent {
             if (low.includes(k))
                 return known[k];
         }
-        // Clean reverse-DNS or dashed app_id suffix
         const lastDot = s.lastIndexOf(".");
         const base = (lastDot >= 0 && lastDot < s.length - 1) ? s.substring(lastDot + 1) : s;
         return base.replace(/[-_]+/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
@@ -306,7 +305,10 @@ DesktopPluginComponent {
         return out;
     }
 
-    function ensureStateDir() {
+    function ensureStateDirOnce() {
+        if (root._stateDirEnsured)
+            return;
+        root._stateDirEnsured = true;
         Quickshell.execDetached(["mkdir", "-p", root.stateDir]);
     }
 
@@ -320,11 +322,10 @@ DesktopPluginComponent {
                 return;
             }
             const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === "object") {
+            if (parsed && typeof parsed === "object")
                 root.history = pruneHistory(parsed);
-            } else {
+            else
                 root.history = {};
-            }
         } catch (e) {
             root.history = {};
         }
@@ -334,7 +335,6 @@ DesktopPluginComponent {
     function flushStats() {
         if (!root.statsDirty)
             return;
-        ensureStateDir();
         root.statsDirty = false;
         const payload = JSON.stringify(pruneHistory(root.history), null, 2);
         stateFile.setText(payload);
@@ -347,14 +347,12 @@ DesktopPluginComponent {
         const rawElapsed = Math.round((nowMs - root.lastTickMs) / 1000);
         root.lastTickMs = nowMs;
 
-        // Midnight rollover check
         if (curDate !== root.lastTickDate) {
             root.lastTickDate = curDate;
             root.history = pruneHistory(root.history);
             root.dataRev++;
         }
 
-        // Ignore huge gaps (e.g. suspend) and paused sessions
         if (!root.trackingActive || rawElapsed <= 0 || rawElapsed > 45)
             return;
 
@@ -399,7 +397,7 @@ DesktopPluginComponent {
 
     Component.onCompleted: {
         _lastSeenResetToken = resetToken;
-        ensureStateDir();
+        ensureStateDirOnce();
         lastTickMs = Date.now();
         lastTickDate = dateKeyFor(new Date());
     }
@@ -451,16 +449,14 @@ DesktopPluginComponent {
         onTriggered: root.flushStats()
     }
 
-    // Reusable 24-hour stacked vertical bar chart
     component HourlyChart: Item {
         id: chart
-        property real axisHeight: Math.max(11, Math.round(13 * root.s))
+        property real axisHeight: Math.max(Theme.fontSizeXSmall, Math.round(Theme.spacingM * 1.08 * root.s))
         property bool showAvg: root.showAvgLine && root.hourlyBars.hourlyAvg > 0
-        readonly property real plotH: Math.max(24, height - axisHeight)
+        readonly property real plotH: Math.max(Theme.spacingXL, height - axisHeight)
         readonly property real maxV: Math.max(60, root.hourlyBars.maxVal)
         readonly property real avgRatio: showAvg ? Math.max(0.05, Math.min(0.95, root.hourlyBars.hourlyAvg / maxV)) : 0
 
-        // Horizontal guide lines
         Repeater {
             model: [0.0, 0.5, 1.0]
 
@@ -474,16 +470,15 @@ DesktopPluginComponent {
             }
         }
 
-        // 24 stacked category bars
         Row {
             id: barsRow
             x: 0
             y: 0
             width: chart.width
             height: chart.plotH
-            spacing: Math.max(1.5, Math.round(2.5 * root.s))
+            spacing: Math.max(Theme.spacingXXS * 0.75, Math.round(Theme.spacingXXS * 1.25 * root.s))
 
-            readonly property real barW: Math.max(2, (width - spacing * 23) / 24)
+            readonly property real barW: Math.max(Theme.spacingXXS, (width - spacing * 23) / 24)
 
             Repeater {
                 model: root.hourlyBars.bars
@@ -494,7 +489,6 @@ DesktopPluginComponent {
                     width: barsRow.barW
                     height: chart.plotH
 
-                    // Stacked segments from bottom up
                     Column {
                         anchors.bottom: parent.bottom
                         anchors.left: parent.left
@@ -508,9 +502,9 @@ DesktopPluginComponent {
                                 required property int index
                                 required property var modelData
                                 width: barCol.width
-                                height: Math.max(2, Math.round((modelData.sec / chart.maxV) * chart.plotH))
+                                height: Math.max(Theme.spacingXXS, Math.round((modelData.sec / chart.maxV) * chart.plotH))
                                 color: modelData.color
-                                radius: index === 0 ? Math.min(width / 2, 2.5 * root.s) : 0
+                                radius: index === 0 ? Math.min(width / 2, Theme.spacingXXS * 1.25 * root.s) : 0
                                 antialiasing: true
                             }
                         }
@@ -519,7 +513,6 @@ DesktopPluginComponent {
             }
         }
 
-        // Optional dotted 7-day average reference line
         Item {
             visible: chart.showAvg
             x: 0
@@ -530,39 +523,39 @@ DesktopPluginComponent {
             Row {
                 anchors.left: parent.left
                 anchors.right: avgTag.left
-                anchors.rightMargin: Math.round(3 * root.s)
-                spacing: Math.max(2, Math.round(3 * root.s))
+                anchors.rightMargin: card.tokens.space(Theme.spacingXS * 0.75, root.s)
+                spacing: Math.max(Theme.spacingXXS, card.tokens.space(Theme.spacingXS * 0.75, root.s))
                 clip: true
 
                 Repeater {
-                    model: Math.ceil(chart.width / Math.max(4, Math.round(6 * root.s)))
+                    model: Math.ceil(chart.width / Math.max(Theme.spacingXS, card.tokens.space(Theme.spacingS * 0.75, root.s)))
 
                     Rectangle {
-                        width: Math.max(2, Math.round(3 * root.s))
+                        width: Math.max(Theme.spacingXXS, card.tokens.space(Theme.spacingXS * 0.75, root.s))
                         height: 1
-                        color: "#30D158"
+                        color: card.tokens.green
                         opacity: 0.78
                     }
                 }
             }
 
-            Text {
+            StyledText {
                 id: avgTag
                 anchors.right: parent.right
                 anchors.bottom: parent.top
                 anchors.bottomMargin: 1
                 text: "avg"
-                color: "#30D158"
+                color: card.tokens.green
                 font.family: card.tokens.fontText
-                font.weight: Font.DemiBold
-                font.pixelSize: Math.max(7, Math.round(8 * root.s))
+                font.weight: Theme.fontWeightMedium
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.8)
+                wrapMode: Text.NoWrap
             }
         }
 
-        // Axis labels: 12a, 6a, 12p, 6p
         Item {
             x: 0
-            y: chart.plotH + Math.round(2 * root.s)
+            y: chart.plotH + Math.max(1, card.tokens.space(Theme.spacingXXS, root.s))
             width: chart.width
             height: chart.axisHeight
 
@@ -574,75 +567,77 @@ DesktopPluginComponent {
                     { frac: 0.75, text: "6p" }
                 ]
 
-                Text {
+                StyledText {
                     required property var modelData
                     x: Math.round(chart.width * modelData.frac)
                     text: modelData.text
                     color: root.textTertiary
                     font.family: card.tokens.fontText
-                    font.pixelSize: Math.max(7.5, Math.round(8.5 * root.s))
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.85)
                     font.features: ({ "tnum": 1 })
+                    wrapMode: Text.NoWrap
                 }
             }
         }
     }
 
-    // Reusable top-apps ranked list row
     component AppRankRow: Column {
         id: appRow
         property var appData: null
         property real maxSec: 1
-        spacing: Math.round(3 * root.s)
+        spacing: card.tokens.space(Theme.spacingXS * 0.75, root.s)
 
         Item {
             width: appRow.width
-            height: Math.max(14, Math.round(16 * root.s))
+            height: Math.max(Theme.fontSizeSmall, Math.round(Theme.iconSizeSmall * root.s))
 
             Row {
                 anchors.left: parent.left
                 anchors.right: durText.left
-                anchors.rightMargin: Math.round(6 * root.s)
+                anchors.rightMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Math.round(5 * root.s)
+                spacing: card.tokens.space(Theme.spacingXS * 1.25, root.s)
 
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(6, Math.round(7 * root.s))
+                    width: Math.max(Theme.spacingS * 0.75, Math.round(Theme.spacingS * 0.88 * root.s))
                     height: width
                     radius: width / 2
-                    color: appRow.appData?.color || "#8E8E93"
+                    color: appRow.appData?.color || Theme.outline
                     antialiasing: true
                 }
 
-                Text {
+                StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(24, parent.width - Math.round(12 * root.s))
+                    width: Math.max(Theme.spacingXL, parent.width - card.tokens.space(Theme.spacingM, root.s))
                     text: appRow.appData?.name || ""
                     color: root.textPrimary
                     font.family: card.tokens.fontText
-                    font.weight: Font.Medium
-                    font.pixelSize: Math.max(9.5, Math.round(10.8 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.08)
+                    wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
             }
 
-            Text {
+            StyledText {
                 id: durText
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.formatDuration(appRow.appData?.sec || 0)
                 color: root.textSecondary
                 font.family: card.tokens.fontRounded
-                font.weight: Font.DemiBold
-                font.pixelSize: Math.max(9, Math.round(10.2 * root.s))
+                font.weight: Theme.fontWeightMedium
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.02)
                 font.features: ({ "tnum": 1 })
+                wrapMode: Text.NoWrap
             }
         }
 
         Rectangle {
             width: appRow.width
-            height: Math.max(4, Math.round(4.5 * root.s))
+            height: Math.max(Theme.spacingXS, Math.round(Theme.spacingXS * 1.12 * root.s))
             radius: height / 2
             color: root.barTrack
             antialiasing: true
@@ -653,7 +648,7 @@ DesktopPluginComponent {
                 anchors.bottom: parent.bottom
                 width: Math.max(height, parent.width * Math.min(1, (appRow.appData?.sec || 0) / Math.max(1, appRow.maxSec)))
                 radius: height / 2
-                color: appRow.appData?.color || "#8E8E93"
+                color: appRow.appData?.color || Theme.outline
                 antialiasing: true
             }
         }
@@ -687,7 +682,7 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(14 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingM * 1.15, root.s)
 
             Column {
                 id: sHeader
@@ -696,32 +691,33 @@ DesktopPluginComponent {
                 anchors.right: parent.right
                 spacing: 0
 
-                Text {
+                StyledText {
                     text: "Screen Time"
                     color: root.textSecondary
                     font.family: card.tokens.fontText
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Math.max(9.5, Math.round(11 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.1)
+                    wrapMode: Text.NoWrap
                 }
 
-                Text {
+                StyledText {
                     text: root.formatDuration(root.todayTotalSec)
                     color: root.textPrimary
                     font.family: card.tokens.fontDisplay
-                    font.weight: Font.Bold
-                    font.pixelSize: Math.max(20, Math.round(26 * root.s))
+                    font.weight: Theme.fontWeightBold
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXXLarge, root.s, 0.93)
                     font.features: ({ "tnum": 1 })
+                    wrapMode: Text.NoWrap
                 }
             }
 
             HourlyChart {
-                id: sChart
                 anchors.top: sHeader.bottom
-                anchors.topMargin: Math.round(6 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: sFooter.top
-                anchors.bottomMargin: Math.round(6 * root.s)
+                anchors.bottomMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
             }
 
             Column {
@@ -729,14 +725,15 @@ DesktopPluginComponent {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                spacing: Math.max(1, Math.round(2 * root.s))
+                spacing: Math.max(1, card.tokens.space(Theme.spacingXXS, root.s))
 
-                Text {
+                StyledText {
                     visible: root.categoryTotals.length === 0
                     text: root.trackingActive ? "Tracking active…" : "Paused"
                     color: root.textTertiary
                     font.family: card.tokens.fontText
-                    font.pixelSize: Math.max(8.5, Math.round(9.5 * root.s))
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.95)
+                    wrapMode: Text.NoWrap
                 }
 
                 Repeater {
@@ -745,40 +742,42 @@ DesktopPluginComponent {
                     Item {
                         required property var modelData
                         width: sFooter.width
-                        height: Math.max(12, Math.round(13.5 * root.s))
+                        height: Math.max(Theme.fontSizeSmall, Math.round(Theme.fontSizeMedium * root.s))
 
                         Row {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: Math.round(4 * root.s)
+                            spacing: card.tokens.space(Theme.spacingXS, root.s)
 
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(5, Math.round(6 * root.s))
+                                width: Math.max(Theme.spacingXS * 1.25, Math.round(Theme.spacingS * 0.75 * root.s))
                                 height: width
                                 radius: width / 2
                                 color: modelData.color
                             }
 
-                            Text {
+                            StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.label
                                 color: root.textSecondary
                                 font.family: card.tokens.fontText
-                                font.weight: Font.Medium
-                                font.pixelSize: Math.max(8.5, Math.round(9.5 * root.s))
+                                font.weight: Theme.fontWeightMedium
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.95)
+                                wrapMode: Text.NoWrap
                             }
                         }
 
-                        Text {
+                        StyledText {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.formatDuration(modelData.sec)
                             color: root.textPrimary
                             font.family: card.tokens.fontRounded
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.max(8.5, Math.round(9.5 * root.s))
+                            font.weight: Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.95)
                             font.features: ({ "tnum": 1 })
+                            wrapMode: Text.NoWrap
                         }
                     }
                 }
@@ -792,15 +791,14 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(14 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingM * 1.15, root.s)
 
-            // Left column: total + 24h stacked bars (~54%)
             Item {
                 id: mLeft
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: Math.floor((parent.width - Math.round(18 * root.s)) * 0.54)
+                width: Math.floor((parent.width - card.tokens.space(Theme.spacingL + Theme.spacingXXS, root.s)) * 0.54)
 
                 Column {
                     id: mHeader
@@ -809,27 +807,29 @@ DesktopPluginComponent {
                     anchors.right: parent.right
                     spacing: 0
 
-                    Text {
+                    StyledText {
                         text: "Screen Time"
                         color: root.textSecondary
                         font.family: card.tokens.fontText
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Math.max(9.5, Math.round(11 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.1)
+                        wrapMode: Text.NoWrap
                     }
 
-                    Text {
+                    StyledText {
                         text: root.formatDuration(root.todayTotalSec)
                         color: root.textPrimary
                         font.family: card.tokens.fontDisplay
-                        font.weight: Font.Bold
-                        font.pixelSize: Math.max(22, Math.round(28 * root.s))
+                        font.weight: Theme.fontWeightBold
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeXXLarge, root.s, 1.0)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                     }
                 }
 
                 HourlyChart {
                     anchors.top: mHeader.bottom
-                    anchors.topMargin: Math.round(8 * root.s)
+                    anchors.topMargin: card.tokens.space(Theme.spacingS, root.s)
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
@@ -839,35 +839,35 @@ DesktopPluginComponent {
             Rectangle {
                 id: mSep
                 anchors.left: mLeft.right
-                anchors.leftMargin: Math.round(9 * root.s)
+                anchors.leftMargin: card.tokens.space(Theme.spacingS * 1.12, root.s)
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: 1
+                width: Math.max(1, Math.round(Theme.spacingXXS / 2))
                 color: root.hairline
             }
 
-            // Right column: Top 3-4 ranked apps (~46%)
             Item {
                 anchors.left: mSep.right
-                anchors.leftMargin: Math.round(9 * root.s)
+                anchors.leftMargin: card.tokens.space(Theme.spacingS * 1.12, root.s)
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
 
-                Text {
+                StyledText {
                     visible: root.rankedApps.length === 0
                     anchors.centerIn: parent
                     text: root.trackingActive ? "Collecting data…" : "Paused"
                     color: root.textTertiary
                     font.family: card.tokens.fontText
-                    font.pixelSize: Math.max(9.5, Math.round(11 * root.s))
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.1)
+                    wrapMode: Text.NoWrap
                 }
 
                 Column {
                     id: mAppsCol
                     visible: root.rankedApps.length > 0
                     anchors.fill: parent
-                    spacing: Math.round(9 * root.s)
+                    spacing: card.tokens.space(Theme.spacingS * 1.12, root.s)
 
                     readonly property real maxSec: root.rankedApps.length > 0 ? root.rankedApps[0].sec : 1
 
@@ -892,71 +892,71 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(16 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingL, root.s)
 
-            // Top header with 7-day average delta
             Item {
                 id: lHeader
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.round(44 * root.s)
+                height: Math.round(Theme.spacingXL * 1.84 * root.s)
 
                 Column {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 0
 
-                    Text {
+                    StyledText {
                         text: "Screen Time"
                         color: root.textSecondary
                         font.family: card.tokens.fontText
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Math.max(10, Math.round(11.5 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.96)
+                        wrapMode: Text.NoWrap
                     }
 
-                    Text {
+                    StyledText {
                         text: root.formatDuration(root.todayTotalSec)
                         color: root.textPrimary
                         font.family: card.tokens.fontDisplay
-                        font.weight: Font.Bold
-                        font.pixelSize: Math.max(24, Math.round(30 * root.s))
+                        font.weight: Theme.fontWeightBold
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeXXLarge, root.s, 1.07)
                         font.features: ({ "tnum": 1 })
+                        wrapMode: Text.NoWrap
                     }
                 }
 
-                Text {
+                StyledText {
                     visible: root.dailyAvgSec > 60
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Math.round(4 * root.s)
+                    anchors.bottomMargin: card.tokens.space(Theme.spacingXS, root.s)
                     text: (root.avgDeltaPct <= 0 ? "↓ " : "↑ ") + Math.abs(root.avgDeltaPct) + "% from avg"
                     color: root.avgDeltaPct <= 0 ? card.tokens.green : card.tokens.orange
                     font.family: card.tokens.fontText
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Math.max(9.5, Math.round(11 * root.s))
+                    font.weight: Theme.fontWeightMedium
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.1)
                     font.features: ({ "tnum": 1 })
+                    wrapMode: Text.NoWrap
                 }
             }
 
-            // Full-width 24-hour stacked bar chart
             HourlyChart {
                 id: lChart
                 anchors.top: lHeader.bottom
-                anchors.topMargin: Math.round(8 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.round(84 * root.s)
+                height: Math.round(Theme.spacingXL * 3.5 * root.s)
             }
 
-            // Middle strip: Top 3 category columns
             Row {
                 id: catStrip
                 anchors.top: lChart.bottom
-                anchors.topMargin: Math.round(8 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.round(32 * root.s)
+                height: Math.round(Theme.spacingXL * 1.33 * root.s)
 
                 readonly property var top3: root.categoryTotals.slice(0, 3)
                 readonly property real colW: width / Math.max(1, top3.length)
@@ -969,24 +969,26 @@ DesktopPluginComponent {
                         width: catStrip.colW
                         spacing: 1
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: modelData.label
                             color: modelData.color
                             font.family: card.tokens.fontText
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.max(9, Math.round(10.5 * root.s))
+                            font.weight: Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.05)
+                            wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                         }
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: root.formatDuration(modelData.sec)
                             color: root.textPrimary
                             font.family: card.tokens.fontRounded
-                            font.weight: Font.Bold
-                            font.pixelSize: Math.max(11, Math.round(13 * root.s))
+                            font.weight: Theme.fontWeightBold
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.08)
                             font.features: ({ "tnum": 1 })
+                            wrapMode: Text.NoWrap
                         }
                     }
                 }
@@ -995,22 +997,21 @@ DesktopPluginComponent {
             Rectangle {
                 id: lDiv
                 anchors.top: catStrip.bottom
-                anchors.topMargin: Math.round(6 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: 1
+                height: Math.max(1, Math.round(Theme.spacingXXS / 2))
                 color: root.hairline
             }
 
-            // Bottom section: Top 5-6 ranked apps
             Column {
                 id: lAppsCol
                 anchors.top: lDiv.bottom
-                anchors.topMargin: Math.round(8 * root.s)
+                anchors.topMargin: card.tokens.space(Theme.spacingS, root.s)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                spacing: Math.round(6 * root.s)
+                spacing: card.tokens.space(Theme.spacingS * 0.75, root.s)
 
                 readonly property real maxSec: root.rankedApps.length > 0 ? root.rankedApps[0].sec : 1
 

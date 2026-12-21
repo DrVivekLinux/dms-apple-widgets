@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Modules.Plugins
@@ -74,7 +73,7 @@ PluginSettings {
         onClicked: {
             const raw = (root.loadValue("configPath", "") || "").trim();
             const target = Paths.expandTilde(raw || (Paths.strip(Paths.config) + "/apple-shortcuts.json"));
-            Quickshell.execDetached(["xdg-open", target]);
+            Qt.openUrlExternally(Paths.toFileUrl(target));
         }
     }
 }

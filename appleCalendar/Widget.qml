@@ -3,22 +3,22 @@ import Quickshell
 import Quickshell.Io
 import qs.Common
 import qs.Services
+import qs.DCommon.Widgets
 import qs.Modules.Plugins
 
 DesktopPluginComponent {
     id: root
 
-    property real defaultWidth: 180
-    property real defaultHeight: 180
-    minWidth: 140
-    minHeight: 140
+    property real defaultWidth: Math.round(Theme.spacingXL * 7.5)
+    property real defaultHeight: Math.round(Theme.spacingXL * 7.5)
+    minWidth: Math.round(Theme.spacingXL * 5.8)
+    minHeight: Math.round(Theme.spacingXL * 5.8)
     property bool forceSquare: false
     property bool acceptsKeyboardFocus: false
 
     readonly property string appearance: root.pluginData.appearance ?? "dark"
     readonly property string layout: root.pluginData.layout ?? "month" // "month" | "date" | "split"
     readonly property bool weekStartMonday: root.pluginData.weekStartMonday ?? false
-    readonly property bool isDark: appearance !== "light"
     readonly property string effectiveLayout: (layout === "split" || width >= height * 1.55) ? "split" : layout
 
     readonly property real s: effectiveLayout === "split"
@@ -29,7 +29,7 @@ DesktopPluginComponent {
     readonly property color textPrimary: card.tokens.textPrimary(appearance)
     readonly property color textSecondary: card.tokens.textSecondary(appearance)
     readonly property color textTertiary: card.tokens.textTertiary(appearance)
-    readonly property color weekendText: isDark ? Qt.rgba(235 / 255, 235 / 255, 245 / 255, 0.45) : Qt.rgba(60 / 255, 60 / 255, 67 / 255, 0.45)
+    readonly property color weekendText: Theme.withAlpha(textPrimary, 0.45)
     readonly property color accentRed: card.tokens.red
     readonly property color dividerColor: card.tokens.innerHairline(appearance)
 
@@ -42,9 +42,7 @@ DesktopPluginComponent {
     property var events: []
     readonly property var todayEvents: filterEventsForDate(todayKey)
     readonly property var nextTodayEvent: {
-        const hh = pad2(now.getHours());
-        const mm = pad2(now.getMinutes());
-        const nowTime = hh + ":" + mm;
+        const nowTime = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
         for (let i = 0; i < todayEvents.length; i++) {
             const ev = todayEvents[i];
             const t = (ev.time || "").trim();
@@ -87,7 +85,7 @@ DesktopPluginComponent {
         : ["S", "M", "T", "W", "T", "F", "S"]
 
     readonly property var calendarCells: {
-        const firstDay = new Date(currentYear, currentMonth, 1).getDay(); // 0=Sun..6=Sat
+        const firstDay = new Date(currentYear, currentMonth, 1).getDay();
         const offset = weekStartMonday ? (firstDay + 6) % 7 : firstDay;
         const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
         const cells = [];
@@ -211,29 +209,27 @@ DesktopPluginComponent {
         Column {
             id: gridCol
             property real unit: root.s
-            spacing: Math.max(2, 3.5 * unit)
+            spacing: Math.max(Theme.spacingXXS, card.tokens.space(Theme.spacingXS, unit))
 
-            // Month title
-            Text {
+            StyledText {
                 width: parent.width
                 text: root.now.toLocaleDateString(Qt.locale(), "MMMM").toUpperCase()
                 color: root.accentRed
                 font.family: card.tokens.fontDisplay
-                font.weight: Font.Bold
-                font.pixelSize: Math.max(9, Math.round(11.5 * gridCol.unit))
-                font.letterSpacing: Math.max(0.2, 0.45 * gridCol.unit)
+                font.weight: Theme.fontWeightBold
+                font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, gridCol.unit, 0.96)
+                font.letterSpacing: Math.max(0.2, Theme.spacingXXS * 0.22 * gridCol.unit)
+                wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }
 
-            // Weekday header row
             Row {
                 width: parent.width
 
                 Repeater {
                     model: root.weekdayLabels
 
-                    Text {
-                        id: dayHeader
+                    StyledText {
                         required property int index
                         required property string modelData
                         readonly property bool isWeekend: root.weekStartMonday
@@ -241,25 +237,27 @@ DesktopPluginComponent {
                             : (index === 0 || index === 6)
 
                         width: gridCol.width / 7
-                        height: Math.max(10, Math.round(13 * gridCol.unit))
+                        height: Math.max(Theme.fontSizeXSmall, Math.round(Theme.fontSizeSmall * 1.08 * gridCol.unit))
                         text: modelData
                         color: isWeekend ? root.weekendText : root.textPrimary
                         font.family: card.tokens.fontRounded
-                        font.weight: Font.Bold
-                        font.pixelSize: Math.max(7.5, Math.round(9.2 * gridCol.unit))
+                        font.weight: Theme.fontWeightBold
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, gridCol.unit, 0.92)
+                        wrapMode: Text.NoWrap
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
             }
 
-            // 6-row date grid
             Grid {
                 id: daysGrid
                 width: parent.width
                 columns: 7
                 readonly property real cellW: width / 7
-                readonly property real availH: Math.max(60, gridCol.height - (Math.max(9, Math.round(11.5 * gridCol.unit)) + Math.max(10, Math.round(13 * gridCol.unit)) + gridCol.spacing * 2 + 4 * gridCol.unit))
+                readonly property real titleH: Math.max(Theme.fontSizeXSmall, Math.round(Theme.fontSizeSmall * gridCol.unit))
+                readonly property real headH: Math.max(Theme.fontSizeXSmall, Math.round(Theme.fontSizeSmall * 1.08 * gridCol.unit))
+                readonly property real availH: Math.max(Theme.spacingXL * 2.5, gridCol.height - (titleH + headH + gridCol.spacing * 2 + Theme.spacingXS * gridCol.unit))
                 readonly property real cellH: Math.min(cellW * 1.05, availH / 6)
 
                 Repeater {
@@ -271,7 +269,7 @@ DesktopPluginComponent {
                         width: daysGrid.cellW
                         height: daysGrid.cellH
 
-                        readonly property real badgeSize: Math.max(12, Math.min(width, height) * 0.96)
+                        readonly property real badgeSize: Math.max(Theme.fontSizeSmall, Math.min(width, height) * 0.96)
 
                         Rectangle {
                             visible: dayCell.modelData.isToday
@@ -283,17 +281,18 @@ DesktopPluginComponent {
                             antialiasing: true
                         }
 
-                        Text {
+                        StyledText {
                             visible: dayCell.modelData.inMonth
                             anchors.centerIn: parent
                             text: dayCell.modelData.day > 0 ? dayCell.modelData.day.toString() : ""
                             color: dayCell.modelData.isToday
-                                ? "#FFFFFF"
+                                ? card.tokens.onOverlayText(1.0)
                                 : (dayCell.modelData.isWeekend ? root.weekendText : root.textPrimary)
                             font.family: card.tokens.fontRounded
-                            font.weight: dayCell.modelData.isToday ? Font.Bold : Font.DemiBold
-                            font.pixelSize: Math.max(7.5, Math.round(9.6 * gridCol.unit))
+                            font.weight: dayCell.modelData.isToday ? Theme.fontWeightBold : Theme.fontWeightMedium
+                            font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, gridCol.unit, 0.96)
                             font.features: ({ "tnum": 1 })
+                            wrapMode: Text.NoWrap
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -302,8 +301,8 @@ DesktopPluginComponent {
                             visible: dayCell.modelData.inMonth && !dayCell.modelData.isToday && dayCell.modelData.hasEvent
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Math.max(0.5, 0.8 * gridCol.unit)
-                            width: Math.max(2, 2.5 * gridCol.unit)
+                            anchors.bottomMargin: Math.max(0.5, Theme.spacingXXS * 0.4 * gridCol.unit)
+                            width: Math.max(Theme.spacingXXS, Theme.spacingXXS * 1.25 * gridCol.unit)
                             height: width
                             radius: width / 2
                             color: root.accentRed
@@ -321,7 +320,7 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(14 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingM, root.s)
 
             Loader {
                 anchors.fill: parent
@@ -340,34 +339,36 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(16 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingL, root.s)
 
             Column {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Math.max(1, 2 * root.s)
+                spacing: Math.max(1, card.tokens.space(Theme.spacingXXS, root.s))
 
-                Text {
+                StyledText {
                     width: parent.width
                     text: root.now.toLocaleDateString(Qt.locale(), "dddd").toUpperCase()
                     color: root.accentRed
                     font.family: card.tokens.fontDisplay
-                    font.weight: Font.Bold
-                    font.pixelSize: Math.max(10, Math.round(12.5 * root.s))
-                    font.letterSpacing: Math.max(0.3, 0.6 * root.s)
+                    font.weight: Theme.fontWeightBold
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.04)
+                    font.letterSpacing: Math.max(0.3, Theme.spacingXXS * 0.3 * root.s)
+                    wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
 
-                Text {
+                StyledText {
                     width: parent.width
                     text: root.currentDay.toString()
                     color: root.textPrimary
                     font.family: card.tokens.fontDisplay
                     font.weight: Font.Light
-                    font.pixelSize: Math.max(42, Math.round(68 * root.s))
+                    font.pixelSize: Math.max(Theme.fontSizeXXLarge * 1.5, Math.round(Theme.fontSizeXXLarge * 2.4 * root.s))
                     font.features: ({ "tnum": 1 })
-                    topPadding: -Math.round(4 * root.s)
+                    wrapMode: Text.NoWrap
+                    topPadding: -card.tokens.space(Theme.spacingXS, root.s)
                 }
             }
 
@@ -375,20 +376,20 @@ DesktopPluginComponent {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                spacing: Math.round(6 * root.s)
+                spacing: card.tokens.space(Theme.spacingS * 0.75, root.s)
 
                 Rectangle {
                     visible: root.nextTodayEvent !== null
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(2.5, 3 * root.s)
-                    height: Math.max(14, 18 * root.s)
+                    width: Math.max(Theme.spacingXXS, Theme.spacingXS * 0.75 * root.s)
+                    height: Math.max(Theme.spacingM, Theme.spacingL * 1.1 * root.s)
                     radius: width / 2
                     color: root.nextTodayEvent?.color || card.tokens.blue
                     antialiasing: true
                 }
 
-                Text {
-                    width: parent.width - (root.nextTodayEvent !== null ? Math.round(9 * root.s) : 0)
+                StyledText {
+                    width: parent.width - (root.nextTodayEvent !== null ? card.tokens.space(Theme.spacingS, root.s) : 0)
                     anchors.verticalCenter: parent.verticalCenter
                     text: {
                         if (!root.nextTodayEvent)
@@ -398,8 +399,8 @@ DesktopPluginComponent {
                     }
                     color: root.nextTodayEvent ? root.textPrimary : root.textSecondary
                     font.family: card.tokens.fontText
-                    font.weight: root.nextTodayEvent ? Font.DemiBold : Font.Normal
-                    font.pixelSize: Math.max(9, Math.round(10.5 * root.s))
+                    font.weight: root.nextTodayEvent ? Theme.fontWeightMedium : Theme.fontWeight
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.05)
                     elide: Text.ElideRight
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
@@ -414,14 +415,14 @@ DesktopPluginComponent {
 
         Item {
             anchors.fill: parent
-            anchors.margins: Math.round(14 * root.s)
+            anchors.margins: card.tokens.space(Theme.spacingM, root.s)
 
             Loader {
                 id: leftMonth
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: Math.floor((parent.width - Math.round(20 * root.s)) * 0.50)
+                width: Math.floor((parent.width - card.tokens.space(Theme.spacingL + Theme.spacingXS, root.s)) * 0.50)
                 sourceComponent: monthGridCore
                 onLoaded: {
                     if (item)
@@ -432,45 +433,46 @@ DesktopPluginComponent {
             Rectangle {
                 id: sep
                 anchors.left: leftMonth.right
-                anchors.leftMargin: Math.round(10 * root.s)
+                anchors.leftMargin: card.tokens.space(Theme.spacingM * 0.85, root.s)
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: 1
+                width: Math.max(1, Math.round(Theme.spacingXXS / 2))
                 color: root.dividerColor
             }
 
             Column {
                 id: agendaCol
                 anchors.left: sep.right
-                anchors.leftMargin: Math.round(10 * root.s)
+                anchors.leftMargin: card.tokens.space(Theme.spacingM * 0.85, root.s)
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                spacing: Math.round(5 * root.s)
+                spacing: card.tokens.space(Theme.spacingXS * 1.25, root.s)
 
-                Text {
+                StyledText {
                     width: parent.width
                     text: root.todayEvents.length > 0 ? "TODAY" : "UP NEXT"
                     color: root.todayEvents.length > 0 ? root.accentRed : root.textSecondary
                     font.family: card.tokens.fontDisplay
-                    font.weight: Font.Bold
-                    font.pixelSize: Math.max(9, Math.round(10.5 * root.s))
-                    font.letterSpacing: Math.max(0.2, 0.5 * root.s)
+                    font.weight: Theme.fontWeightBold
+                    font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.05)
+                    font.letterSpacing: Math.max(0.2, Theme.spacingXXS * 0.25 * root.s)
+                    wrapMode: Text.NoWrap
                 }
 
                 Item {
                     visible: root.upcomingEvents.length === 0
                     width: parent.width
-                    height: Math.max(40, parent.height - Math.round(22 * root.s))
+                    height: Math.max(Theme.spacingXL * 1.6, parent.height - card.tokens.space(Theme.spacingXL, root.s))
 
-                    Text {
+                    StyledText {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         text: "No upcoming events"
                         color: root.textTertiary
                         font.family: card.tokens.fontText
-                        font.weight: Font.Medium
-                        font.pixelSize: Math.max(9.5, Math.round(11.5 * root.s))
+                        font.weight: Theme.fontWeightMedium
+                        font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 0.96)
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -482,16 +484,16 @@ DesktopPluginComponent {
                         id: eventRow
                         required property var modelData
                         width: agendaCol.width
-                        height: Math.max(24, Math.round(29 * root.s))
+                        height: Math.max(Theme.spacingXL, Math.round(Theme.spacingXL * 1.2 * root.s))
 
                         Rectangle {
                             id: pill
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
-                            anchors.topMargin: Math.round(2 * root.s)
-                            anchors.bottomMargin: Math.round(2 * root.s)
-                            width: Math.max(2.5, 3 * root.s)
+                            anchors.topMargin: card.tokens.space(Theme.spacingXXS, root.s)
+                            anchors.bottomMargin: card.tokens.space(Theme.spacingXXS, root.s)
+                            width: Math.max(Theme.spacingXXS, Theme.spacingXS * 0.75 * root.s)
                             radius: width / 2
                             color: eventRow.modelData.color || card.tokens.blue
                             antialiasing: true
@@ -499,22 +501,23 @@ DesktopPluginComponent {
 
                         Column {
                             anchors.left: pill.right
-                            anchors.leftMargin: Math.round(6 * root.s)
+                            anchors.leftMargin: card.tokens.space(Theme.spacingS * 0.75, root.s)
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 0
 
-                            Text {
+                            StyledText {
                                 width: parent.width
                                 text: eventRow.modelData.title || ""
                                 color: root.textPrimary
                                 font.family: card.tokens.fontText
-                                font.weight: Font.DemiBold
-                                font.pixelSize: Math.max(9, Math.round(10.5 * root.s))
+                                font.weight: Theme.fontWeightMedium
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.05)
+                                wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
                             }
 
-                            Text {
+                            StyledText {
                                 width: parent.width
                                 text: {
                                     const d = root.formatEventDateLabel(eventRow.modelData.date || "");
@@ -523,8 +526,9 @@ DesktopPluginComponent {
                                 }
                                 color: root.textSecondary
                                 font.family: card.tokens.fontText
-                                font.pixelSize: Math.max(7.5, Math.round(9 * root.s))
+                                font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.9)
                                 font.features: ({ "tnum": 1 })
+                                wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
                             }
                         }
