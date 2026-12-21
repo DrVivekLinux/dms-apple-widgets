@@ -1,0 +1,19 @@
+{
+    "id": "appleMusic",
+    "name": "Apple Music",
+    "description": "macOS-style Now Playing widget with blurred album art backdrop",
+    "version": "1.0.0",
+    "author": "DrVivekLinux",
+    "type": "desktop",
+    "capabilities": [
+        "desktop-widget"
+    ],
+    "component": "./Widget.qml",
+    "settings": "./Settings.qml",
+    "icon": "music_note",
+    "requires_dms": ">=2.2.0",
+    "permissions": [
+        "settings_read",
+        "settings_write"
+    ]
+}

@@ -1,0 +1,20 @@
+{
+    "id": "appleReminders",
+    "name": "Apple Reminders",
+    "description": "macOS-style Reminders widget with interactive checklists (.json & .md)",
+    "version": "1.0.0",
+    "author": "DrVivekLinux",
+    "type": "desktop",
+    "capabilities": [
+        "desktop-widget"
+    ],
+    "component": "./Widget.qml",
+    "settings": "./Settings.qml",
+    "icon": "checklist",
+    "requires_dms": ">=2.2.0",
+    "permissions": [
+        "settings_read",
+        "settings_write",
+        "process"
+    ]
+}

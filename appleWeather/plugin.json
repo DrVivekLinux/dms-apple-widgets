@@ -1,0 +1,19 @@
+{
+    "id": "appleWeather",
+    "name": "Apple Weather",
+    "description": "macOS-style Weather widget with dynamic sky gradients and 5-day forecast",
+    "version": "1.0.0",
+    "author": "DrVivekLinux",
+    "type": "desktop",
+    "capabilities": [
+        "desktop-widget"
+    ],
+    "component": "./Widget.qml",
+    "settings": "./Settings.qml",
+    "icon": "partly_cloudy_day",
+    "requires_dms": ">=2.2.0",
+    "permissions": [
+        "settings_read",
+        "settings_write"
+    ]
+}

@@ -1,0 +1,19 @@
+{
+    "id": "appleCalendar",
+    "name": "Apple Calendar",
+    "description": "macOS-style Calendar widget with Month, Date, and Up Next layouts",
+    "version": "1.0.0",
+    "author": "DrVivekLinux",
+    "type": "desktop",
+    "capabilities": [
+        "desktop-widget"
+    ],
+    "component": "./Widget.qml",
+    "settings": "./Settings.qml",
+    "icon": "calendar_month",
+    "requires_dms": ">=2.2.0",
+    "permissions": [
+        "settings_read",
+        "settings_write"
+    ]
+}

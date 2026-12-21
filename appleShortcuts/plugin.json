@@ -1,0 +1,20 @@
+{
+    "id": "appleShortcuts",
+    "name": "Apple Shortcuts",
+    "description": "macOS-style Shortcuts launcher tiles powered by a local JSON file",
+    "version": "1.0.0",
+    "author": "DrVivekLinux",
+    "type": "desktop",
+    "capabilities": [
+        "desktop-widget"
+    ],
+    "component": "./Widget.qml",
+    "settings": "./Settings.qml",
+    "icon": "bolt",
+    "requires_dms": ">=2.2.0",
+    "permissions": [
+        "settings_read",
+        "settings_write",
+        "process"
+    ]
+}
