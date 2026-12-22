@@ -39,7 +39,68 @@ DesktopPluginComponent {
     readonly property int currentDay: now.getDate()
     readonly property string todayKey: formatDateKey(currentYear, currentMonth, currentDay)
 
-    property var events: []
+    property var localEvents: []
+    readonly property var events: {
+        const merged = [];
+        const seen = {};
+        const byDate = CalendarService.eventsByDate || {};
+
+        for (const dateKey in byDate) {
+            const list = byDate[dateKey] || [];
+            for (let i = 0; i < list.length; i++) {
+                const ev = list[i];
+                if (!ev || !ev.title)
+                    continue;
+                let timeStr = "";
+                if (!ev.allDay && ev.start) {
+                    const sd = (ev.start instanceof Date) ? ev.start : new Date(ev.start);
+                    if (!isNaN(sd.getTime()))
+                        timeStr = pad2(sd.getHours()) + ":" + pad2(sd.getMinutes());
+                }
+                const title = String(ev.title);
+                const sig = dateKey + "|" + timeStr + "|" + title;
+                if (seen[sig])
+                    continue;
+                seen[sig] = true;
+                merged.push({
+                    date: dateKey,
+                    time: timeStr,
+                    title: title,
+                    color: ev.color || card.tokens.blue
+                });
+            }
+        }
+
+        for (let i = 0; i < localEvents.length; i++) {
+            const ev = localEvents[i];
+            if (!ev || !ev.date || !ev.title)
+                continue;
+            const timeStr = (ev.time || "").trim();
+            const title = String(ev.title);
+            const sig = ev.date + "|" + timeStr + "|" + title;
+            if (seen[sig])
+                continue;
+            seen[sig] = true;
+            merged.push({
+                date: String(ev.date),
+                time: timeStr,
+                title: title,
+                color: ev.color || card.tokens.blue
+            });
+        }
+
+        return merged;
+    }
+
+    function requestCalendarRange() {
+        const start = new Date(currentYear, currentMonth, 1);
+        const end = new Date(currentYear, currentMonth + 2, 0);
+        CalendarService.loadEvents(start, end);
+    }
+
+    Component.onCompleted: requestCalendarRange()
+    onCurrentMonthChanged: requestCalendarRange()
+    onCurrentYearChanged: requestCalendarRange()
     readonly property var todayEvents: filterEventsForDate(todayKey)
     readonly property var nextTodayEvent: {
         const nowTime = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
@@ -151,13 +212,13 @@ DesktopPluginComponent {
     function parseEvents(raw) {
         try {
             if (!raw || !raw.trim()) {
-                root.events = [];
+                root.localEvents = [];
                 return;
             }
             const parsed = JSON.parse(raw);
-            root.events = Array.isArray(parsed) ? parsed : [];
+            root.localEvents = Array.isArray(parsed) ? parsed : [];
         } catch (e) {
-            root.events = [];
+            root.localEvents = [];
         }
     }
 
@@ -183,7 +244,7 @@ DesktopPluginComponent {
         watchChanges: true
         printErrors: false
         onLoaded: root.parseEvents(text())
-        onLoadFailed: root.events = []
+        onLoadFailed: root.localEvents = []
         onFileChanged: reload()
     }
 
@@ -218,7 +279,7 @@ DesktopPluginComponent {
                 font.family: card.tokens.fontDisplay
                 font.weight: Theme.fontWeightBold
                 font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, gridCol.unit, 0.96)
-                font.letterSpacing: Math.max(0.2, Theme.spacingXXS * 0.22 * gridCol.unit)
+                font.letterSpacing: Math.max(Theme.spacingXXS * 0.1, Theme.spacingXXS * 0.22 * gridCol.unit)
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }
@@ -301,7 +362,7 @@ DesktopPluginComponent {
                             visible: dayCell.modelData.inMonth && !dayCell.modelData.isToday && dayCell.modelData.hasEvent
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Math.max(0.5, Theme.spacingXXS * 0.4 * gridCol.unit)
+                            anchors.bottomMargin: Math.max(Theme.dividerWidth * 0.5, Theme.spacingXXS * 0.4 * gridCol.unit)
                             width: Math.max(Theme.spacingXXS, Theme.spacingXXS * 1.25 * gridCol.unit)
                             height: width
                             radius: width / 2
@@ -354,7 +415,7 @@ DesktopPluginComponent {
                     font.family: card.tokens.fontDisplay
                     font.weight: Theme.fontWeightBold
                     font.pixelSize: card.tokens.fontPx(Theme.fontSizeSmall, root.s, 1.04)
-                    font.letterSpacing: Math.max(0.3, Theme.spacingXXS * 0.3 * root.s)
+                    font.letterSpacing: Math.max(Theme.spacingXXS * 0.15, Theme.spacingXXS * 0.3 * root.s)
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -456,7 +517,7 @@ DesktopPluginComponent {
                     font.family: card.tokens.fontDisplay
                     font.weight: Theme.fontWeightBold
                     font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 1.05)
-                    font.letterSpacing: Math.max(0.2, Theme.spacingXXS * 0.25 * root.s)
+                    font.letterSpacing: Math.max(Theme.spacingXXS * 0.1, Theme.spacingXXS * 0.25 * root.s)
                     wrapMode: Text.NoWrap
                 }
 

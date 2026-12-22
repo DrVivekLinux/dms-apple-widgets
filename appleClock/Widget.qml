@@ -88,7 +88,7 @@ DesktopPluginComponent {
                     id: tickSlot
                     required property int index
                     readonly property bool isHour: index % 5 === 0
-                    readonly property real tickW: isHour ? Math.max(1.5, Theme.spacingXXS * root.s) : Math.max(0.8, (Theme.spacingXXS * 0.5) * root.s)
+                    readonly property real tickW: isHour ? Math.max(Theme.outlineWidth * 1.5, Theme.spacingXXS * root.s) : Math.max(Theme.dividerWidth * 0.8, (Theme.spacingXXS * 0.5) * root.s)
                     readonly property real tickH: isHour ? Math.max(Theme.spacingXS, (Theme.spacingS * 0.9) * root.s) : Math.max(Theme.spacingXXS * 1.4, Theme.spacingXS * root.s)
                     readonly property real inset: Math.max(Theme.spacingXS, (Theme.spacingXS * 1.3) * root.s)
 
@@ -150,7 +150,7 @@ DesktopPluginComponent {
                 font.family: card.tokens.fontText
                 font.weight: Theme.fontWeightMedium
                 font.pixelSize: card.tokens.fontPx(Theme.fontSizeXSmall, root.s, 0.9)
-                font.letterSpacing: Math.max(0.3, Theme.spacingXXS * 0.4 * root.s)
+                font.letterSpacing: Math.max(Theme.spacingXXS * 0.15, Theme.spacingXXS * 0.4 * root.s)
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
@@ -160,7 +160,7 @@ DesktopPluginComponent {
             Item {
                 id: hourHand
                 readonly property real angleDeg: (dialFace.hours % 12) * 30 + dialFace.minutes * 0.5 + dialFace.seconds / 120
-                readonly property real stemW: Math.max(1.8, (Theme.spacingXXS * 1.25) * root.s)
+                readonly property real stemW: Math.max(Theme.outlineWidthFocused * 0.9, (Theme.spacingXXS * 1.25) * root.s)
                 readonly property real pillW: Math.max(Theme.spacingXS, (Theme.spacingS * 0.78) * root.s)
                 readonly property real totalLen: dialFace.r * 0.56
                 readonly property real stemLen: dialFace.r * 0.16
@@ -198,7 +198,7 @@ DesktopPluginComponent {
             Item {
                 id: minuteHand
                 readonly property real angleDeg: dialFace.minutes * 6 + dialFace.seconds * 0.1
-                readonly property real stemW: Math.max(1.8, (Theme.spacingXXS * 1.25) * root.s)
+                readonly property real stemW: Math.max(Theme.outlineWidthFocused * 0.9, (Theme.spacingXXS * 1.25) * root.s)
                 readonly property real pillW: Math.max(Theme.spacingXS, (Theme.spacingS * 0.7) * root.s)
                 readonly property real totalLen: dialFace.r * 0.83
                 readonly property real stemLen: dialFace.r * 0.16
@@ -246,7 +246,7 @@ DesktopPluginComponent {
             Item {
                 id: secondHand
                 visible: root.showSeconds
-                readonly property real needleW: Math.max(1.1, (Theme.spacingXXS * 0.75) * root.s)
+                readonly property real needleW: Math.max(Theme.dividerWidth * 1.1, (Theme.spacingXXS * 0.75) * root.s)
                 readonly property real forwardLen: dialFace.r * 0.88
                 readonly property real tailLen: dialFace.r * 0.17
 

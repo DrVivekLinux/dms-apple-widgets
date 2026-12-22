@@ -465,7 +465,7 @@ DesktopPluginComponent {
                 x: 0
                 y: Math.round(chart.plotH * modelData)
                 width: chart.width
-                height: 1
+                height: Theme.dividerWidth
                 color: root.guideColor
             }
         }
@@ -518,7 +518,7 @@ DesktopPluginComponent {
             x: 0
             y: Math.round(chart.plotH * (1 - chart.avgRatio))
             width: chart.width
-            height: 1
+            height: Theme.dividerWidth
 
             Row {
                 anchors.left: parent.left
@@ -532,7 +532,7 @@ DesktopPluginComponent {
 
                     Rectangle {
                         width: Math.max(Theme.spacingXXS, card.tokens.space(Theme.spacingXS * 0.75, root.s))
-                        height: 1
+                        height: Theme.dividerWidth
                         color: card.tokens.green
                         opacity: 0.78
                     }

@@ -458,7 +458,7 @@ DesktopPluginComponent {
                             height: width
                             radius: width / 2
                             color: "transparent"
-                            border.width: Math.max(1.5, Theme.spacingXXS)
+                            border.width: Math.max(Theme.outlineWidth * 1.5, Theme.spacingXXS)
                             border.color: card.tokens.onOverlayText(0.90)
                             antialiasing: true
 

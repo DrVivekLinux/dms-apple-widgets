@@ -481,7 +481,7 @@ DesktopPluginComponent {
                     height: width
                     radius: width / 2
                     color: "transparent"
-                    border.width: Math.max(1.5, Math.round(Theme.spacingXXS * 0.75))
+                    border.width: Math.max(Theme.outlineWidth * 1.5, Math.round(Theme.spacingXXS * 0.75))
                     border.color: root.accentColor
                     antialiasing: true
                 }
@@ -555,12 +555,13 @@ DesktopPluginComponent {
                     wrapMode: Text.NoWrap
                 }
 
-                ListView {
+                DListView {
                     id: taskList
                     visible: root.visibleTasks.length > 0
                     anchors.fill: parent
                     clip: true
-                    boundsBehavior: Flickable.StopAtBounds
+                    fadeEdges: false
+                    showScrollBar: true
                     model: root.visibleTasks
 
                     delegate: Item {
@@ -592,7 +593,7 @@ DesktopPluginComponent {
                                 anchors.fill: parent
                                 radius: width / 2
                                 color: "transparent"
-                                border.width: Math.max(1.5, Math.round(Theme.spacingXXS * 0.75))
+                                border.width: Math.max(Theme.outlineWidth * 1.5, Math.round(Theme.spacingXXS * 0.75))
                                 border.color: taskRow.visuallyDone ? root.accentColor : root.ringMuted
                                 antialiasing: true
 
@@ -704,13 +705,9 @@ DesktopPluginComponent {
                             anchors.left: textCol.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            height: 1
+                            height: Theme.dividerWidth
                             color: root.hairline
                         }
-                    }
-
-                    DScrollbar {
-                        targetFlickable: taskList
                     }
                 }
             }

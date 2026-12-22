@@ -501,7 +501,7 @@ DesktopPluginComponent {
 
                     Rectangle {
                         width: parent.width
-                        height: 1
+                        height: Theme.dividerWidth
                         color: root.hairline
                     }
                 }
@@ -580,7 +580,7 @@ DesktopPluginComponent {
                 wrapMode: Text.WordWrap
             }
 
-            ListView {
+            DListView {
                 id: notesList
                 visible: notesFolderModel.count > 0
                 anchors.fill: parent
@@ -589,7 +589,8 @@ DesktopPluginComponent {
                 anchors.topMargin: card.tokens.space(Theme.spacingXS, root.s)
                 anchors.bottomMargin: card.tokens.space(Theme.spacingXS, root.s)
                 clip: true
-                boundsBehavior: Flickable.StopAtBounds
+                fadeEdges: false
+                showScrollBar: true
                 model: notesFolderModel
 
                 delegate: Item {
@@ -745,13 +746,9 @@ DesktopPluginComponent {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        height: 1
+                        height: Theme.dividerWidth
                         color: root.hairline
                     }
-                }
-
-                DScrollbar {
-                    targetFlickable: notesList
                 }
             }
         }
