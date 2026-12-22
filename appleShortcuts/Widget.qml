@@ -66,7 +66,6 @@ DesktopPluginComponent {
     readonly property real innerPad: effectiveLayout === "single" ? 0 : card.tokens.space(Theme.spacingM * 0.92, s)
     readonly property real tileGap: card.tokens.space(Theme.spacingS * 1.12, s)
 
-    // 100% compositor-agnostic starter shortcuts using DMS built-in CLI/IPC
     readonly property var starterShortcuts: [
         {
             "id": "screenshot",
@@ -129,7 +128,6 @@ DesktopPluginComponent {
         Quickshell.execDetached(["mkdir", "-p", dir]);
     }
 
-    // Tile gradients derived dynamically from DMS Theme semantic hues (zero hardcoded hex)
     function gradientForColor(nameOrHex) {
         const key = String(nameOrHex || "blue").trim().toLowerCase();
         let base;

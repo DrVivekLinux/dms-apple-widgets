@@ -128,7 +128,6 @@ DesktopPluginComponent {
         root.suppressTextChange = false;
     }
 
-    // Never spawns mkdir here — directory is ensured once on startup / path change
     function saveNow() {
         if (!root.showingEditor || !root.activeFilePath)
             return;
@@ -201,7 +200,6 @@ DesktopPluginComponent {
         deleteNoteNow(filePath);
     }
 
-    // Moves deleted note safely to XDG Trash via DMS built-in CLI (no rm -f)
     function deleteNoteNow(filePath) {
         if (!filePath || root.mode !== "folder")
             return;
@@ -252,7 +250,6 @@ DesktopPluginComponent {
             root.saveNow();
     }
 
-    // Native QML directory watcher (zero python3, zero polling timers)
     FolderListModel {
         id: notesFolderModel
         folder: Paths.toFileUrl(root.resolvedFolderPath)
@@ -474,7 +471,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Inline Plain-Text Editor using DMS DTextEdit
     Component {
         id: editorView
 
@@ -560,7 +556,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Native FolderListModel Note List View
     Component {
         id: folderListView
 

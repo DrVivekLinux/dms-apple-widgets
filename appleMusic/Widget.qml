@@ -115,7 +115,10 @@ DesktopPluginComponent {
             retainWhileLoading: true
             cache: true
             fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(256, 256)
+            sourceSize: Qt.size(
+                Math.max(1, Math.round(width * (Window.window?.devicePixelRatio ?? Screen.devicePixelRatio))),
+                Math.max(1, Math.round(height * (Window.window?.devicePixelRatio ?? Screen.devicePixelRatio)))
+            )
             layer.enabled: root.useArtBackdrop
         }
 
@@ -206,7 +209,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 1: Medium 2x1 Now Playing Card
     Component {
         id: mediumLayout
 
@@ -506,7 +508,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 2: Small 1x1 Album Tile
     Component {
         id: smallLayout
 

@@ -463,7 +463,6 @@ DesktopPluginComponent {
                 }
             }
 
-            // Inline Quick-Add using DMS DTextField
             Item {
                 id: addRow
                 visible: root.addingTask

@@ -60,7 +60,6 @@ DesktopPluginComponent {
         "other": { label: "Other", color: Theme.outline }
     })
 
-    // Compositor-agnostic focused window detection (Wayland ToplevelManager primary, Niri fallback)
     readonly property string activeAppId: {
         const top = ToplevelManager.activeToplevel;
         if (top && top.appId) {
@@ -676,7 +675,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 1: Small (1x1)
     Component {
         id: smallLayout
 
@@ -785,7 +783,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 2: Medium (2x1)
     Component {
         id: mediumLayout
 
@@ -886,7 +883,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 3: Large (2x2)
     Component {
         id: largeLayout
 

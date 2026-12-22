@@ -117,7 +117,6 @@ DesktopPluginComponent {
     Component.onCompleted: WeatherService.addRef()
     Component.onDestruction: WeatherService.removeRef()
 
-    // Sky gradients composed dynamically from DMS Theme hues
     function skyGradientFor(code, day) {
         const deepNight = Qt.darker(Theme.info, 3.2);
         if (!hasWeather)
@@ -401,7 +400,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 1: Small (1x1)
     Component {
         id: smallLayout
 
@@ -493,7 +491,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 2: Medium (2x1)
     Component {
         id: mediumLayout
 
@@ -612,7 +609,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 3: Large (2x2)
     Component {
         id: largeLayout
 

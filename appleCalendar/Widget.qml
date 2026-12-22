@@ -263,7 +263,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Reusable compact month grid component
     Component {
         id: monthGridCore
 
@@ -375,7 +374,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 1: Small Month Grid
     Component {
         id: monthLayout
 
@@ -394,7 +392,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 2: Small Today Date Card
     Component {
         id: dateLayout
 
@@ -470,7 +467,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 3: Medium Month + Up Next Agenda
     Component {
         id: splitLayout
 

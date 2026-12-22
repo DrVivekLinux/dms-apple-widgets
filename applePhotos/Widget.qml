@@ -195,7 +195,6 @@ DesktopPluginComponent {
 
     Component.onCompleted: reloadSource()
 
-    // Native QML image folder watcher (zero find / Proc.runCommand spawns)
     FolderListModel {
         id: photosFolderModel
         folder: root.mode === "folder" ? Paths.toFileUrl(root.resolvedFolderPath) : ""

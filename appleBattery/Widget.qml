@@ -233,7 +233,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Reusable Apple Battery Ring (GPU-accelerated QtQuick.Shapes with 4x MSAA)
     component BatteryRing: Item {
         id: ring
 
@@ -325,7 +324,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 1: Small 2x2 Rings
     Component {
         id: ringsGridLayout
 
@@ -362,7 +360,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 2: Medium 4-Across Rings with tabular % underneath
     Component {
         id: ringsWideLayout
 
@@ -418,7 +415,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 3: Single Hero
     Component {
         id: heroLayout
 
@@ -481,7 +477,6 @@ DesktopPluginComponent {
         }
     }
 
-    // Layout 4: List
     Component {
         id: listLayout
 

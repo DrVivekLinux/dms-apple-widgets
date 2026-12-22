@@ -70,7 +70,6 @@ DesktopPluginComponent {
             height: dialDiameter
             anchors.centerIn: parent
 
-            // Circular dial surface
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
@@ -80,7 +79,6 @@ DesktopPluginComponent {
                 antialiasing: true
             }
 
-            // 60 radial tick marks (12 hour ticks + 48 minute ticks)
             Repeater {
                 model: 60
 
@@ -112,7 +110,6 @@ DesktopPluginComponent {
                 }
             }
 
-            // 12 numerals
             Repeater {
                 model: 12
 
@@ -139,7 +136,6 @@ DesktopPluginComponent {
                 }
             }
 
-            // Optional city label in upper dial half below 12
             StyledText {
                 visible: root.dialLabel !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -156,7 +152,6 @@ DesktopPluginComponent {
                 horizontalAlignment: Text.AlignHCenter
             }
 
-            // Hour hand: thin stem from center + rounded pill body
             Item {
                 id: hourHand
                 readonly property real angleDeg: (dialFace.hours % 12) * 30 + dialFace.minutes * 0.5 + dialFace.seconds / 120
@@ -194,7 +189,6 @@ DesktopPluginComponent {
                 }
             }
 
-            // Minute hand: thin stem from center + rounded pill body
             Item {
                 id: minuteHand
                 readonly property real angleDeg: dialFace.minutes * 6 + dialFace.seconds * 0.1
@@ -232,7 +226,6 @@ DesktopPluginComponent {
                 }
             }
 
-            // Center pivot cap matching hour/minute hands
             Rectangle {
                 anchors.centerIn: parent
                 width: Math.max(Theme.spacingS * 0.8, (Theme.spacingS * 1.15) * root.s)
@@ -242,7 +235,6 @@ DesktopPluginComponent {
                 antialiasing: true
             }
 
-            // Second hand: thin accent needle + short counterweight tail
             Item {
                 id: secondHand
                 visible: root.showSeconds
@@ -269,7 +261,6 @@ DesktopPluginComponent {
                 }
             }
 
-            // Accent center cap ring with pinhole dot
             Rectangle {
                 visible: root.showSeconds
                 anchors.centerIn: parent

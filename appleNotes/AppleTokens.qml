@@ -4,17 +4,14 @@ import qs.Common
 QtObject {
     id: root
 
-    // Typography (strictly from DMS Theme)
     readonly property string fontDisplay: Theme.fontFamily
     readonly property string fontText: Theme.fontFamily
     readonly property string fontRounded: Theme.fontFamily
 
-    // Base widget reference metrics derived from Theme spacing & radius tokens
     readonly property real baseSize: Theme.spacingXL * 7
     readonly property real smallRadius: Theme.cornerRadiusXL
     readonly property real mediumRadius: Theme.cornerRadiusXXL
 
-    // Semantic accents mapped directly from DMS Theme
     readonly property color red: Theme.error
     readonly property color orange: Theme.warning
     readonly property color yellow: Qt.lighter(Theme.warning, 1.18)
@@ -84,7 +81,6 @@ QtObject {
         return alpha !== undefined ? Theme.withAlpha(base, alpha) : base;
     }
 
-    // Scaled metrics derived from Theme tokens
     function fontPx(themeBase, scale, factor) {
         return Math.max(Theme.fontSizeXSmall - Theme.spacingXXS, Math.round(themeBase * (factor ?? 1.0) * scale));
     }
