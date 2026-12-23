@@ -48,7 +48,7 @@ DesktopPluginComponent {
     readonly property color barTrack: card.tokens.subtleFill(appearance, 0.12)
     readonly property color hairline: card.tokens.innerHairline(appearance)
 
-    readonly property string stateDir: Paths.strip(Paths.home) + "/.local/state/dms"
+    readonly property string stateDir: Paths.strip(Paths.state)
     readonly property string stateFilePath: stateDir + "/apple-screentime.json"
 
     readonly property var categoryOrder: ["productivity", "reading", "social", "entertainment", "other"]

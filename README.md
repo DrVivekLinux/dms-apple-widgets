@@ -2,9 +2,10 @@
 
 # DMS Apple Widgets
 
-**10 static-styled macOS Sonoma/Sequoia desktop widgets for Dux Modular Shell (DMS 2.2+)**
+**10 Apple-styled macOS Sonoma/Sequoia desktop widgets for Dux Modular Shell (DMS 2.2+)**
 
-[![Release](https://img.shields.io/badge/release-v1.0.0-0A84FF?style=flat-square)](https://github.com/DrVivekLinux/dms-apple-widgets/releases/tag/v1.0.0)
+[![Official Registry](https://img.shields.io/badge/DMS_Registry-merged-30D158?style=flat-square)](https://github.com/duxlabs-dev/dux-plugin-registry)
+[![Release](https://img.shields.io/badge/release-v1.1.0-0A84FF?style=flat-square)](https://github.com/DrVivekLinux/dms-apple-widgets/releases/tag/v1.1.0)
 [![DMS](https://img.shields.io/badge/DMS-%3E%3D%202.2.0-30D158?style=flat-square)](https://github.com/duxlabs-dev/dux-shell)
 [![Compositors](https://img.shields.io/badge/Wayland-Niri%20%C2%B7%20Hyprland%20%C2%B7%20MangoWC%20%C2%B7%20Sway-5AC8FA?style=flat-square)](#widgets)
 [![License](https://img.shields.io/badge/license-MIT-FF9F0A?style=flat-square)](LICENSE)
@@ -14,25 +15,53 @@
 
 ![DMS Apple Widgets Hero](screenshots/hero.png)
 
-> Self-contained, compositor-agnostic Qt6/QML desktop widgets designed for **Niri**, **Hyprland**, **MangoWC**, **Sway**, **labwc**, and **Scroll**. Zero dynamic `Theme` dependency, zero symlinks inside plugin folders, and clean fallback if SF Pro fonts are not installed.
+> Self-contained, compositor-agnostic Qt6/QML desktop widgets for **Niri**, **Hyprland**, **MangoWC**, **Sway**, **labwc**, and **Scroll**. Built natively on DMS `Theme.*` tokens and `qs.DCommon.Widgets` (`StyledText`, `DListView`, `DTextEdit`, `DTextField`), with zero external polling dependencies and zero symlinks inside plugin folders.
 
 ---
 
-## Quick Install
+## Install
+
+### Official DMS Plugin Browser (Recommended)
+
+1. Open **DMS Settings → Plugins → Browse**.
+2. Search for **`Apple`** (or an individual widget name such as `Apple Clock`, `Apple Weather`, `Apple Screen Time`).
+3. Click **Install**, then run `dms restart` if prompted.
+4. Enable and arrange widgets in **Settings → Desktop Widgets**.
+
+Or install directly from the official registry via CLI:
 
 ```bash
-# Option 1: Custom DMS Registry (recommended)
-dms registry add apple-widgets https://github.com/DrVivekLinux/dms-apple-widgets.git
-dms restart
+# Install an individual widget
+dms plugins install appleClock
 
-# Option 2: Manual install (all 10 widgets, or pass specific IDs)
+# Or install all 10 widgets
+for id in appleClock appleCalendar appleBattery appleMusic appleNotes appleReminders applePhotos appleShortcuts appleWeather appleScreenTime; do
+  dms plugins install "$id"
+done
+dms restart
+```
+
+<details>
+<summary><b>Manual / Custom Registry / Dev Install</b></summary>
+
+```bash
+# Manual install from source (all 10 widgets, or pass specific IDs)
 git clone https://github.com/DrVivekLinux/dms-apple-widgets.git
 cd dms-apple-widgets
 ./install.sh
 dms restart
+
+# Or install selected widgets only
+./install.sh appleClock appleCalendar appleWeather
+
+# Custom registry (no longer needed now that the suite is in the official registry)
+dms registry add apple-widgets https://github.com/DrVivekLinux/dms-apple-widgets.git
+
+# Local development (syncs shared/ copies first, then symlinks into ~/.config/dms/plugins/)
+./link.sh
 ```
 
-Enable and arrange widgets from **Settings → Desktop Widgets**. To install only selected widgets, pass their IDs: `./install.sh appleClock appleCalendar appleWeather`.
+</details>
 
 ---
 
@@ -41,13 +70,13 @@ Enable and arrange widgets from **Settings → Desktop Widgets**. To install onl
 | Widget | Sizes | Key Features | Data Source |
 |---|---|---|---|
 | **Apple Clock** (`appleClock`) | Small (`180×180`) | Analog dial, 60 radial ticks, `Dark`/`Classic`/`Light`, optional second hand & city label | `SystemClock` + `SessionService` |
-| **Apple Calendar** (`appleCalendar`) | Small / Medium (`180×180`) | `Month`, `Date`, and `Month + Up Next` layouts, Sun/Mon toggle, event dots | `SystemClock` + optional JSON |
+| **Apple Calendar** (`appleCalendar`) | Small / Medium (`180×180`) | `Month`, `Date`, and `Month + Up Next` layouts, Sun/Mon toggle, event dots | `CalendarService` + optional JSON |
 | **Apple Battery** (`appleBattery`) | Small / Medium (`180×180`) | Vector rings (`2×2`, `4-across`, `Hero`, `List`), charging bolts, time & wattage | `BatteryService` + `BluetoothService` |
 | **Apple Music** (`appleMusic`) | Small / Medium (`340×170`) | Blurred album art backdrop, seek bar, transport controls, multi-player switcher | `MprisController` |
-| **Apple Notes** (`appleNotes`) | Any (`340×180`) | Gold header, `Single Note` & `Folder List`, ruled lines, `+` create & two-tap delete | `FileView` (`.md` / `.txt`) |
-| **Apple Reminders** (`appleReminders`) | Any (`340×180`) | Checklists, inline quick-add, `750ms` undo grace period, overdue highlight | `FileView` (`.json` / `.md`) |
-| **Apple Photos** (`applePhotos`) | Any (`180×180`) | Dual-buffer crossfade slideshow or single photo, shuffle, hover chevrons | `find` + local images |
-| **Apple Shortcuts** (`appleShortcuts`) | Small / Medium / Large (`340×170`) | Gradient launcher tiles (`1`, `2`, `4`, `8`), group filter, status flash | `FileView` JSON + `Proc` |
+| **Apple Notes** (`appleNotes`) | Any (`340×180`) | Plain-text `.md`/`.txt` editor (`DTextEdit`), `Folder List` (`DListView`), ruled lines, trash delete | `FolderListModel` + `FileView` |
+| **Apple Reminders** (`appleReminders`) | Any (`340×180`) | Checklists (`DListView`), inline quick-add (`DTextField`), `750ms` undo grace period, overdue highlight | `FileView` (`.json` / `.md`) |
+| **Apple Photos** (`applePhotos`) | Any (`180×180`) | Dual-buffer crossfade slideshow or single photo, shuffle, hover chevrons | `FolderListModel` + local images |
+| **Apple Shortcuts** (`appleShortcuts`) | Small / Medium / Large (`340×170`) | Theme-derived gradient tiles (`1`, `2`, `4`, `8`), group filter, status flash | `FileView` JSON + `Proc` |
 | **Apple Weather** (`appleWeather`) | Small / Medium / Large (`340×170`) | Dynamic sky gradients, 6-hour strip, 5-day forecast with gradient range bars | `WeatherService` |
 | **Apple Screen Time** (`appleScreenTime`) | Small / Medium / Large (`340×170`) | 24-hour stacked category chart, 7-day average delta, ranked app usage | `ToplevelManager` + `SessionService` |
 
@@ -78,18 +107,18 @@ All paths support `~` expansion and can be overridden per widget instance in **S
 
 | Widget | Default File / Directory | Format / Notes |
 |---|---|---|
-| `appleCalendar` | `~/.config/dms/apple-calendar-events.json` | Optional array: `[{"date":"YYYY-MM-DD","time":"10:00","title":"...","color":"#0A84FF"}]` |
-| `appleNotes` | `~/.config/dms/apple-notes/` | Default note: `QuickNote.md`; folder mode scans `.md` and `.txt` |
+| `appleCalendar` | `~/.config/dms/apple-calendar-events.json` | Optional custom events merged with DMS `CalendarService`: `[{"date":"YYYY-MM-DD","time":"10:00","title":"...","color":"#0A84FF"}]` |
+| `appleNotes` | `~/.config/dms/apple-notes/` | Default note: `QuickNote.md`; folder mode watches `.md` and `.txt` via `FolderListModel` |
 | `appleReminders` | `~/.config/dms/apple-reminders.json` | Supports `.json` (`[{id,title,done,due}]`) or `.md` (`- [ ]` / `- [x]`) |
-| `appleShortcuts` | `~/.config/dms/apple-shortcuts.json` | Auto-seeded with `dms screenshot`, `wpctl`, `dms ipc call lock lock`, and `dms restart` |
-| `appleScreenTime` | `~/.local/state/dms/apple-screentime.json` | Rolling 7-day history; flushed every 60s, on lock, and on exit |
+| `appleShortcuts` | `~/.config/dms/apple-shortcuts.json` | Auto-seeded with `dms screenshot`, `dms ipc call audio mute`, `dms ipc call lock lock`, and `dms restart` |
+| `appleScreenTime` | `$XDG_STATE_HOME/dms/apple-screentime.json` | Uses `Paths.state` (defaults to `~/.local/state/dms/apple-screentime.json`); rolling 7-day history flushed every 60s, on lock, and on exit |
 
 </details>
 
 <details>
 <summary><b>Optional: Install SF Pro Fonts</b></summary>
 
-This repository does **not** bundle or redistribute Apple font files. Without SF Pro installed, widgets cleanly fall back to `Inter` (if present) or your system `sans-serif` font.
+All widgets inherit your configured DMS **`Theme.fontFamily`**. This repository does **not** bundle or redistribute Apple font files. If you want authentic macOS typography, install SF Pro and select it as your font in DMS Settings:
 
 - **Arch Linux (AUR):**
   ```bash
