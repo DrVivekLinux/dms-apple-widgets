@@ -2,7 +2,7 @@
     "id": "applePhotos",
     "name": "Apple Photos",
     "description": "macOS-style Featured Photos slideshow widget with smooth crossfade",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "DrVivekLinux",
     "type": "desktop",
     "capabilities": ["desktop-widget"],

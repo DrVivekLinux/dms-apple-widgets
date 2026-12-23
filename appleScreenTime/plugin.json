@@ -2,7 +2,7 @@
     "id": "appleScreenTime",
     "name": "Apple Screen Time",
     "description": "macOS-style Screen Time tracker with 24-hour stacked bars and app rankings",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "DrVivekLinux",
     "type": "desktop",
     "capabilities": [

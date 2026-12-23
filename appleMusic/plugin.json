@@ -2,7 +2,7 @@
     "id": "appleMusic",
     "name": "Apple Music",
     "description": "macOS-style Now Playing widget with blurred album art backdrop",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "DrVivekLinux",
     "type": "desktop",
     "capabilities": [

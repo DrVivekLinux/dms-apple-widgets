@@ -2,7 +2,7 @@
     "id": "appleReminders",
     "name": "Apple Reminders",
     "description": "macOS-style Reminders widget with interactive checklists (.json & .md)",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "DrVivekLinux",
     "type": "desktop",
     "capabilities": [

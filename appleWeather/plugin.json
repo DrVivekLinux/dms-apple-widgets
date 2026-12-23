@@ -2,7 +2,7 @@
     "id": "appleWeather",
     "name": "Apple Weather",
     "description": "macOS-style Weather widget with dynamic sky gradients and 5-day forecast",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "DrVivekLinux",
     "type": "desktop",
     "capabilities": [
